@@ -367,9 +367,18 @@ Rückweg:
     in der Datenbank). RockWheels Playlist-Ansicht zeigt nur Datenbank-Songs, daher „0 songs“
     (Index am Gerät: Chill 217 Zeilen, 0 gefunden). Solche Playlists öffnen jetzt in Rockbox'
     dateibasierter Ansicht mit allen Zeilen; die Zeile zählt alle Songs. Indexversion 7,
-    daher beim ersten Start neu aufgebaut. Offen als möglicher nächster Schritt: Songs
-    außerhalb der Datenbank in RockWheels eigener Ansicht (mit Kopf und Cover).
+    daher beim ersten Start neu aufgebaut.
     ![Playlists](docs/ipod6g-screenshots/26-playlists-outside-library.png)
+  - Dieselben Playlists jetzt in RockWheels eigener Ansicht (`ee2990e8b2`): Songs außerhalb
+    der Datenbank stehen in Dateireihenfolge zwischen den Datenbank-Songs, mit Titel und
+    Artist aus den Tags, Noten-Kachel statt Cover und der Gesamtlänge im Kopf. Die Tags
+    werden pro Playlist einmal gelesen (beim ersten Öffnen „Please wait“, Dauer im
+    `health.log`) und neben dem Index in `playlist_index/<hash>.tag` zwischengespeichert,
+    gültig für Größe und Zeit der Playlist-Datei. Der Index selbst enthält weiter nur
+    Datenbank-Songs. Der Lautsprecher folgt solchen Songs über ihren Pfad, auch von einem
+    zum nächsten. Abspielen, Song-Menü und Entfernen getestet; die Dateiansicht bleibt der
+    Rückfall, wenn der Index nicht in Dateireihenfolge ist.
+    ![Eigene Ansicht](docs/ipod6g-screenshots/27-playlist-tracks-in-own-view.png)
   - Lautstärke (`7f12fda7d8`): Die Festpunkte des Lautstärkebalkens alle 5 % waren die des
     WM8758 (Video, −90…0 dB), die Stufen dazwischen von der Kurve des CS42L55 (−60…+12 dB).
     Beim Hochdrehen sackte die Lautstärke an jedem Festpunkt um bis zu 18 dB ab. Eigene
