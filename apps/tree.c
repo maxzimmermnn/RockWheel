@@ -1619,6 +1619,12 @@ bool tree_catalog_show_item(char *name, int attr, struct tree_context *c)
    synced */
 static bool catalog_opens_mine(const char *root, const char *rel)
 {
+#ifdef HAVE_RW_NO_ITUNES
+    /* no Unsynced: all at the top, none synced being all of them */
+    (void)root;
+    (void)rel;
+    return false;
+#else
     if (!rel || !*rel)
         return false;
     const char *end = strchr(rel, '/');
@@ -1628,6 +1634,7 @@ static bool catalog_opens_mine(const char *root, const char *rel)
     if (path_append(path, root, top, sizeof(path)) >= sizeof(path))
         return false;
     return (file_exists(path) || dir_exists(path)) && !ip_is_synced(path);
+#endif
 }
 
 /* Playlists' Sort By chosen: that order, of each level; the cursor back on
