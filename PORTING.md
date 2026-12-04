@@ -34,7 +34,8 @@ steht unter "Testergebnisse".
   1. Crate (oder ein Mac-Skript) darf Baseline-`cover.jpg` für PNG-/progressive Cover
      schreiben.
   2. Alle Rockbox-Plugins (keine RockWheel-Kürzung auf `ipod6g`).
-  3. Frische `config.cfg` auf dem Gerät; die alte bleibt im Backup.
+  3. Frische `config.cfg` auf dem Gerät; die alte bleibt im Backup. Später erweitert:
+     ganz sauberer Start, nichts aus dem alten `.rockbox` wird übernommen.
   4. Sound Check bleibt wie in RockWheel (ReplayGain aus Tags, nur Absenkung).
   5. Ein rein lesendes `diskutil info` ist erlaubt, sobald der iPod angeschlossen ist.
 - Build-Fixes in Phase 2:
@@ -69,6 +70,19 @@ steht unter "Testergebnisse".
   - Eingebettete FLAC-Lyrics (`HAVE_RW_VORBIS_LYRICS`, `vorbis.c`): Vorbis-Kommentare
     `LYRICS`/`UNSYNCEDLYRICS` werden wie ein ID3-USLT-Frame gelesen, synchronisiert bei
     LRC-Zeitstempeln. Nur FLAC, nur `ipod6g`.
+- Fixes aus dem unabhängigen Review (Phase 4):
+  - `lcd_update_rect()` auf dem S5L8702 schneidet das Rechteck jetzt auf den Bildschirm zu
+    wie `lcd-video.c`; ein leeres Rechteck hätte mit Night Shift über `lcd_dblbuf`
+    hinausgeschrieben.
+  - `/iPod_Control/Music` ist auf `ipod6g` ein normaler Ordner (`itunesdb_synced_path()`,
+    `finder_dir()`): Dateien dort werden nach USB gefunden, als gelöscht erkannt, mit
+    eigenen Tags/Covern gelesen und `database.ignore` gilt.
+  - Der erste Bibliotheksaufbau ohne Finder wird höchstens zweimal pro Start versucht und
+    nicht bei vorhandener `database_commit.ignore`; ein Aufbau, der nicht fertig werden
+    kann, scannt also nicht bei jedem USB-Trennen die ganze Platte.
+  - Nicht übernommen: Versionssprung der Listen-Cover-Datei (es gibt keine
+    `list_covers.dat` aus einem älteren `ipod6g`-Build), `lcd_waking` außerhalb des Mutex
+    (nur kosmetisch).
 - Bewusst unverändert auf `ipod6g`: About-Screen zeigt "iPod" ohne Seriennummer/Modell
   (die kamen beim Video aus der Apple-USB-Identität); Akku-Einstellung ist die normale
   Rockbox-Einstellung (Standard 550 mAh); RAM fest 64 MB; Health-Log ohne ATA-Zähler.
@@ -182,6 +196,27 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
 
 ## Phase 5: Gerät
 
+Befunde vom angeschlossenen iPod (2026-12-04, nur gelesen):
+
+- Volume `BOXY`, FAT32, 512,7 GB, 351 GB frei, Cluster 32 KB, Blockgröße über USB
+  **4096 Byte** (also FAT-Sektoren von 4096 Byte; nativ 512 oder 4096 je nach IDENTIFY).
+- Wurzel: `Music`, `Playlist-Tracks`, `Playlists`, `.crate`, `.scrobbler.log.imported-*`;
+  kein `iPod_Control`.
+- `.rockbox` (344 MB, Rockbox `8f59462873-261117`): neben dem Standard eigene EQ-Presets
+  (`eqs/`), Spieldaten (`doom`, `duke3d`, `quake`, `wolf3d`, `xworld`, `timidity`,
+  `patchset`, ca. 140 MB), `config01.cfg`, `sound01.cfg`, `shortcuts.txt`,
+  `most-recent.bmark`, `rocks/apps/lastfm_scrobbler.cfg`.
+- Backup: `~/Documents/rockwheel-classic/backup-rockbox-2026-12-04/` (2440 Dateien,
+  SHA-1 aller Dateien identisch), die importierte Scrobbler-Datei in
+  `backup-root-2026-12-04/`.
+- Last.fm: RockWheel hat einen eingebauten Logger (`apps/scrobbler.c`, Standard an), der
+  `/.scrobbler.log` im Format Audioscrobbler 1.1 schreibt, wie bisher das Plugin. Das alte
+  Plugin nicht zusätzlich starten (doppelte Einträge).
+- Entscheidung des Nutzers: sauberer Start, **nichts** aus dem alten `.rockbox` kommt
+  zurück (RockWheels Menüs sind anders). Alles bleibt im Backup auf dem Mac. Insbesondere
+  nie `database_*.tcd` zurückkopieren: Mit einer alten Datenbank würde der automatische
+  erste Aufbau nicht starten.
+
 Paket: `build-ipod6g/rockbox.zip` (56 MB, nur `.rockbox/`, keine `config.cfg`).
 
 Schritte (Schreibzugriffe aufs iPod-Volume nur nach ausdrücklichem OK):
@@ -196,7 +231,8 @@ Schritte (Schreibzugriffe aufs iPod-Volume nur nach ausdrücklichem OK):
    danach Dateizahl und Größe vergleichen.
 4. Ersetzen: alten `.rockbox`-Ordner auf dem iPod löschen und `rockbox.zip` ins
    Volume-Wurzelverzeichnis entpacken (`ditto -x -k rockbox.zip "/Volumes/<iPod>/"`).
-   Musik, `/Playlist-Tracks` und deren `database.ignore` bleiben unberührt.
+   Musik, `/Playlist-Tracks` und deren `database.ignore` bleiben unberührt. Aus dem
+   Backup kommt nichts zurück (sauberer Start).
 5. Auswerfen (`diskutil eject`), Kabel ziehen.
 6. Erster Start: Sprache wählen, dann läuft "Updating Library" (Titel, Cover, Farben).
    Bei großer Bibliothek kann das lange dauern; nicht unterbrechen.
