@@ -331,6 +331,11 @@
 #define STOCK_BOOT_LOGO
 #define STOCK_BOOT_LOGO_Y 81
 
+/* a USB write's blocks go to the disk from a thread of their own, from a
+   ring of 16 buffers of the 24 KB writes take here, and the command is
+   answered once they are in (usbstack/usb_storage.c); 384 KB of RAM */
+#define USB_WRITE_BEHIND
+
 /* Four thread slots more than the 17, as on the Video: those in use reach
    17 in normal use, with the 6G's iAP and Mikey threads among them, more
    once a car or dock over USB was used (usbstack/usb_iap.c) or with a voice
