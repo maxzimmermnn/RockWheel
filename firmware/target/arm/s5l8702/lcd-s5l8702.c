@@ -453,6 +453,25 @@ void lcd_update_rect(int x, int y, int width, int height)
     const unsigned int tint = lcd_tint; /* read once for the rectangle */
 #endif
 
+    /* clipped to the screen, as lcd-video.c does: RockWheel's callers rely
+       on it, and an empty rectangle would wrap the row loops below */
+    if (x < 0)
+    {
+        width += x;
+        x = 0;
+    }
+    if (y < 0)
+    {
+        height += y;
+        y = 0;
+    }
+    if (x + width > LCD_WIDTH)
+        width = LCD_WIDTH - x;
+    if (y + height > LCD_HEIGHT)
+        height = LCD_HEIGHT - y;
+    if (width <= 0 || height <= 0)
+        return;
+
     int pixels = width * height;
 #if defined(HAVE_COMPOSITE_VIDEO_OUT) && !defined(BOOTLOADER)
     int original_height = height;
