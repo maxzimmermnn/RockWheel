@@ -9,7 +9,7 @@
 | 2 | Baseline-Builds | fertig: alle drei Builds laufen |
 | 3 | Port | fertig bis auf Write-Behind (Schritt 11, nach dem ersten Gerätetest) |
 | 4 | Tests im Simulator, Review | fertig (Review-Fixes eingearbeitet, fstest 4096 bestanden) |
-| 5 | Gerät | `rockbox.zip` gebaut, wartet auf den Gerätetest |
+| 5 | Gerät | installiert (2026-12-04), erster Start steht aus |
 
 Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
 steht unter "Testergebnisse".
@@ -318,4 +318,7 @@ Rückweg:
   - Bekannt und unverändert (auch upstream): `dupname` in playlist, rename, rename-over
     (zwischen neuem Eintrag und Löschen des alten), Damage-Fall "one-mid, cut".
   - Laufzeit je Geometrie ca. 11 Minuten.
-
+- Phase 5, Installation (2026-12-04, mit OK des Nutzers): alten `.rockbox` gelöscht,
+  `rockbox.zip` (`d275eaa91b`, SHA-256 `338779399f8e…`) entpackt, alle 750 Dateien per
+  SHA-1 gegen das Zip geprüft, von macOS angelegte `._*`-Dateien entfernt, ausgeworfen.
+  Musik, `Playlist-Tracks`, `Playlists`, `.crate` unberührt.
