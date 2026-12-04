@@ -9,7 +9,7 @@
 | 2 | Baseline-Builds | fertig: alle drei Builds laufen |
 | 3 | Port | fertig bis auf Write-Behind (Schritt 11, nach dem ersten Gerätetest) |
 | 4 | Tests im Simulator, Review | Simulator fertig, Review läuft |
-| 5 | Gerät | offen |
+| 5 | Gerät | `rockbox.zip` gebaut, wartet auf den Gerätetest |
 
 Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
 steht unter "Testergebnisse".
@@ -179,6 +179,38 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
   `upstream/main`. Nicht Teil des Ports.
 - Der `ipod6g`-Bootloader wird nicht gebaut und nicht angefasst; nur `.rockbox` wird
   ersetzt.
+
+## Phase 5: Gerät
+
+Paket: `build-ipod6g/rockbox.zip` (56 MB, nur `.rockbox/`, keine `config.cfg`).
+
+Schritte (Schreibzugriffe aufs iPod-Volume nur nach ausdrücklichem OK):
+
+1. iPod per USB anschließen. Startet Rockbox, kommt es als USB-Laufwerk; sonst
+   MENU+SELECT bis zum Neustart halten, dann sofort SELECT+PLAY für den Disk Mode.
+2. Nur lesend: `diskutil list external physical` und `diskutil info <Volume>`
+   (logische Sektorgröße, Dateisystem). Bei 2048 oder 4096 Byte zuerst `tools/fstest`
+   dafür anpassen und bestehen lassen (Plan-Schritt 9).
+3. Backup auf den Mac:
+   `rsync -a "/Volumes/<iPod>/.rockbox/" ~/Documents/rockwheel-classic/backup-rockbox-<Datum>/`,
+   danach Dateizahl und Größe vergleichen.
+4. Ersetzen: alten `.rockbox`-Ordner auf dem iPod löschen und `rockbox.zip` ins
+   Volume-Wurzelverzeichnis entpacken (`ditto -x -k rockbox.zip "/Volumes/<iPod>/"`).
+   Musik, `/Playlist-Tracks` und deren `database.ignore` bleiben unberührt.
+5. Auswerfen (`diskutil eject`), Kabel ziehen.
+6. Erster Start: Sprache wählen, dann läuft "Updating Library" (Titel, Cover, Farben).
+   Bei großer Bibliothek kann das lange dauern; nicht unterbrechen.
+7. Prüfen: Songzahl, `/Playlist-Tracks` nicht in der Bibliothek, Cover Flow (auch schnelles
+   Drehen), Now Playing mit Cover Colours, Lyrics, EQ, Night Shift, Bild nach Hold/Wake,
+   USB-Verbindung und Auswerfen, Ausschalten. `.rockbox/health.log` danach auf den Mac
+   kopieren.
+
+Rückweg:
+
+- RockWheel startet nicht: MENU+SELECT (Neustart), dann SELECT+PLAY (Disk Mode). Oder beim
+  Start den Hold-Schalter an: Der Bootloader startet die Apple-Firmware.
+- Im Disk Mode bzw. als USB-Laufwerk: `.rockbox` löschen und das Backup als `.rockbox`
+  zurückkopieren. Der Bootloader bleibt in jedem Fall unverändert.
 
 ## Testergebnisse
 
