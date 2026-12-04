@@ -76,8 +76,10 @@ void car_mode_apply(int mode)
  * plain drive, else it applies at the next connection */
 void car_mode_setting(int mode)
 {
+#ifdef HAVE_USB_ASK
     const bool usb_drive = usb_car_usb_drive();
     const bool iphone = usb_iap2_enabled();
+#endif
     car_mode = (unsigned)mode < CAR_MODES ? mode : CAR_MODE_IAP;
     iap2_setting(car_mode == CAR_MODE_IAP2);
 #ifdef HAVE_USB_ASK

@@ -89,6 +89,16 @@
 #include "usb_iap2.h"
 #include "iap2.h"
 
+/* The report is written through the uncached view where the controller's
+ * driver sends from memory as it stands (ARC, on the PortalPlayer iPods).
+ * DesignWare's (iPod 6G) commits the cache over each transfer itself, so
+ * there the report is written as any memory is. */
+#if CONFIG_USBOTG == USBOTG_ARC
+#define REPORT_VIEW(p) UNCACHED_ADDR(p)
+#else
+#define REPORT_VIEW(p) (p)
+#endif
+
 /* the keys of one PlayMediaLibraryItems: a message of 8 KB holds 1000 */
 #define JOB_MAX    1024
 /* the table's copy (below, "the table's copy") */
@@ -336,7 +346,7 @@ uint8_t *iap2_report_buf(void)
     if (!blk)
         return NULL;
     uint8_t *p = (uint8_t *)ALIGN_UP((uintptr_t)blk->report, 32);
-    return UNCACHED_ADDR(p);
+    return REPORT_VIEW(p);
 }
 
 struct mp3entry *iap2_reader_id3(void)
