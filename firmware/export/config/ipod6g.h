@@ -302,8 +302,19 @@
    USB_IPOD_IDENTITY and USB_APPLE_DISK_MODE not defined, USB answers as
    Rockbox does and writes no SysInfoExtended */
 #define HAVE_RW_NO_ITUNES
-#endif
 
 /* RockWheel's library rooms, as on the Video (tagcache.c LIBRARY_ROWS_MAX,
    settings_list.c): up to 65000 songs; the 6G always has 64 MB */
 #define HAVE_RW_LARGE_LIBRARY
+
+/* start with a logo on black, the way the stock firmware starts, instead of
+   the Rockbox logo and version; where the Video has it, on the same screen */
+#define STOCK_BOOT_LOGO
+#define STOCK_BOOT_LOGO_Y 81
+
+/* Four thread slots more than the 17, as on the Video: those in use reach
+   17 in normal use, with the 6G's iAP and Mikey threads among them, more
+   once a car or dock over USB was used (usbstack/usb_iap.c) or with a voice
+   file; a thread that can't be made costs playback, Cover Flow or USB */
+#define TARGET_EXTRA_THREADS 4
+#endif /* !BOOTLOADER */
