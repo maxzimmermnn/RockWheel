@@ -430,6 +430,18 @@ Rückweg:
     Viertel zeigt also „?“, sofern kein anderer Song des Albums ein Baseline-Cover hat.
   - Tags lesen am Gerät (vorige Version, `health.log`): 133 Songs in 830 ms, 88 in 610 ms,
     also etwa 6–7 ms pro Song.
+  - Fehler am Gerät (behoben in `d137b03615`, installiert, Backup in
+    `device-logs-2026-12-04/before-d137b03615/`): Cover wurden bei jedem Öffnen neu gemacht,
+    die Kachel zeigte viermal dasselbe Cover. Ursache: Rockbox' `lseek()` lehnt Positionen
+    hinter dem Dateiende ab (`firmware/common/file.c`), das Host-Dateisystem des Simulators
+    nicht. Der erste Eintrag einer neuen `covers.key` wurde vor dem Kopf geschrieben und
+    scheiterte, die Datei blieb leer (am Gerät 0 Byte, `covers.pix` genau ein Slot) und jedes
+    Cover landete in Slot 0. Jetzt Kopf zuerst, Einträge nur am Dateiende; gespeicherte Cover
+    werden erst beim Zeichnen ihrer Zeile gelesen. Lehre: Im Simulator nie auf `lseek` hinter
+    das Ende verlassen.
+  - Gemessen am Gerät (vor dem Fix): 23 Cover in 4750 ms, also rund 200 ms pro Cover, das
+    längste 1580 ms. Die Oberfläche steht während eines Covers, daher nur im Leerlauf und
+    einmal pro Album.
     ![Cover](docs/ipod6g-screenshots/28-playlist-track-covers.png)
     ![Collagen](docs/ipod6g-screenshots/29-playlist-track-collages.png)
   - Hinweis: RockWheel entfernt beim Indizieren Zeilen aus Playlists, deren Datei fehlt
