@@ -283,3 +283,12 @@
 
 /* Define this if a programmable hotkey is mapped */
 #define HAVE_HOTKEY
+
+/** RockWheel **/
+
+#ifndef BOOTLOADER
+/* lcd_update_rect() runs RockWheel's update filter and holds (lcd-16bit.c),
+   as lcd-video.c does: the list's shadow over the menu pane, and the menus'
+   slides drawn whole before they show */
+#define HAVE_RW_LCD_HOOKS
+#endif

@@ -405,10 +405,25 @@ static void displaylcd_wait_dma(void)
         yield();
 }
 
+#ifdef HAVE_RW_LCD_HOOKS
+/* lcd_awake()'s update, which goes through whatever is held: the display
+   has nothing else to show (as lcd-video.c's first update as it wakes) */
+static bool lcd_waking;
+#endif
+
 /* Update a fraction of the display. */
 void lcd_update_rect(int, int, int, int) ICODE_ATTR;
 void lcd_update_rect(int x, int y, int width, int height)
 {
+#ifdef HAVE_RW_LCD_HOOKS
+    /* RockWheel's: what the apps draw over the framebuffer last, then the
+       updates held for a slide (lcd-16bit.c), as in lcd-video.c. A hold
+       that ends widens the rectangle to the whole screen. */
+    lcd_update_filter_rect(x, y, width, height);
+    if (!lcd_waking && lcd_update_held(&x, &y, &width, &height))
+        return;
+#endif
+
     int pixels = width * height;
 #if defined(HAVE_COMPOSITE_VIDEO_OUT) && !defined(BOOTLOADER)
     int original_height = height;
@@ -598,7 +613,13 @@ void lcd_awake(void)
     lcd_run_seq(lcd_info->seq_awake);
     lcd_ispowered = true;       // XXX: we have to put the lcd_ispowered before the lcd_update()
 
+#ifdef HAVE_RW_LCD_HOOKS
+    lcd_waking = true;
+#endif
     lcd_update();               // XXX: update the display and wait for the update to finish before returning,
+#ifdef HAVE_RW_LCD_HOOKS
+    lcd_waking = false;
+#endif
 
     displaylcd_wait_dma();      //      we should really do sleep_out + lcd_update + display_on,
                                 //      we can put a command in the sequence to do it
