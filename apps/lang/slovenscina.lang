@@ -19943,17 +19943,17 @@
   <source>
     *: none
     ipodcolor: "Now Playing"
-    ipodvideo: "Now Playing"
+    ipodvideo,ipod6g: "Now Playing"
   </source>
   <dest>
     *: none
     ipodcolor: "Predvaja se"
-    ipodvideo: "Zdaj se predvaja"
+    ipodvideo,ipod6g: "Zdaj se predvaja"
   </dest>
   <voice>
     *: none
     ipodcolor: ""
-    ipodvideo: ""
+    ipodvideo,ipod6g: ""
   </voice>
 </phrase>
 <phrase>
@@ -20851,17 +20851,17 @@
   <source>
     *: none
     ipodcolor: "Shuffle Songs"
-    ipodvideo: "Shuffle Songs"
+    ipodvideo,ipod6g: "Shuffle Songs"
   </source>
   <dest>
     *: none
     ipodcolor: "Premešaj"
-    ipodvideo: "Premešaj skladbe"
+    ipodvideo,ipod6g: "Premešaj skladbe"
   </dest>
   <voice>
     *: none
     ipodcolor: ""
-    ipodvideo: ""
+    ipodvideo,ipod6g: ""
   </voice>
 </phrase>
 <phrase>

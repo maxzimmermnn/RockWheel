@@ -280,6 +280,10 @@
    Playlist Size up to as many (settings_list.c) */
 #define HAVE_RW_LARGE_LIBRARY
 
+/* the main menu's Now Playing and Shuffle Songs by their short names beside
+   the pane, where a language has them (root_menu.c) */
+#define HAVE_RW_PANE_SHORT_NAMES
+
 /* define this if the device has larger sectors when accessed via USB */
 #define MAX_VIRT_SECTOR_SIZE 2048
 

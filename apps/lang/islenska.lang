@@ -14708,17 +14708,17 @@
   <source>
     *: none
     ipodcolor: "Now Playing"
-    ipodvideo: "Now Playing"
+    ipodvideo,ipod6g: "Now Playing"
   </source>
   <dest>
     *: none
     ipodcolor: "Í spilun"
-    ipodvideo: "Í spilun"
+    ipodvideo,ipod6g: "Í spilun"
   </dest>
   <voice>
     *: none
     ipodcolor: ""
-    ipodvideo: ""
+    ipodvideo,ipod6g: ""
   </voice>
 </phrase>
 <phrase>
@@ -15616,17 +15616,17 @@
   <source>
     *: none
     ipodcolor: "Shuffle Songs"
-    ipodvideo: "Shuffle Songs"
+    ipodvideo,ipod6g: "Shuffle Songs"
   </source>
   <dest>
     *: none
     ipodcolor: "Stokka lögum"
-    ipodvideo: "Stokka lögum"
+    ipodvideo,ipod6g: "Stokka lögum"
   </dest>
   <voice>
     *: none
     ipodcolor: ""
-    ipodvideo: ""
+    ipodvideo,ipod6g: ""
   </voice>
 </phrase>
 <phrase>

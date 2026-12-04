@@ -23741,17 +23741,17 @@
   <source>
     *: none
     ipodcolor: "Now Playing"
-    ipodvideo: "Now Playing"
+    ipodvideo,ipod6g: "Now Playing"
   </source>
   <dest>
     *: none
     ipodcolor: "Сега свири"
-    ipodvideo: "Сега свири"
+    ipodvideo,ipod6g: "Сега свири"
   </dest>
   <voice>
     *: none
     ipodcolor: ""
-    ipodvideo: ""
+    ipodvideo,ipod6g: ""
   </voice>
 </phrase>
 <phrase>
@@ -24649,17 +24649,17 @@
   <source>
     *: none
     ipodcolor: "Shuffle Songs"
-    ipodvideo: "Shuffle Songs"
+    ipodvideo,ipod6g: "Shuffle Songs"
   </source>
   <dest>
     *: none
     ipodcolor: "Разбъркване"
-    ipodvideo: "Случайни песни"
+    ipodvideo,ipod6g: "Случайни песни"
   </dest>
   <voice>
     *: none
     ipodcolor: ""
-    ipodvideo: ""
+    ipodvideo,ipod6g: ""
   </voice>
 </phrase>
 <phrase>

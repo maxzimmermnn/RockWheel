@@ -23501,17 +23501,17 @@
   <source>
     *: none
     ipodcolor: "Now Playing"
-    ipodvideo: "Now Playing"
+    ipodvideo,ipod6g: "Now Playing"
   </source>
   <dest>
     *: none
     ipodcolor: "Spelar no"
-    ipodvideo: "Spelar no"
+    ipodvideo,ipod6g: "Spelar no"
   </dest>
   <voice>
     *: none
     ipodcolor: ""
-    ipodvideo: ""
+    ipodvideo,ipod6g: ""
   </voice>
 </phrase>
 <phrase>
@@ -24409,17 +24409,17 @@
   <source>
     *: none
     ipodcolor: "Shuffle Songs"
-    ipodvideo: "Shuffle Songs"
+    ipodvideo,ipod6g: "Shuffle Songs"
   </source>
   <dest>
     *: none
     ipodcolor: "Tilfeldig"
-    ipodvideo: "Tilfeldig"
+    ipodvideo,ipod6g: "Tilfeldig"
   </dest>
   <voice>
     *: none
     ipodcolor: ""
-    ipodvideo: ""
+    ipodvideo,ipod6g: ""
   </voice>
 </phrase>
 <phrase>

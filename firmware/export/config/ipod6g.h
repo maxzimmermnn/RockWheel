@@ -307,6 +307,10 @@
    settings_list.c): up to 65000 songs; the 6G always has 64 MB */
 #define HAVE_RW_LARGE_LIBRARY
 
+/* the main menu's Now Playing and Shuffle Songs by their short names beside
+   the pane, where a language has them (root_menu.c) */
+#define HAVE_RW_PANE_SHORT_NAMES
+
 /* start with a logo on black, the way the stock firmware starts, instead of
    the Rockbox logo and version; where the Video has it, on the same screen */
 #define STOCK_BOOT_LOGO
