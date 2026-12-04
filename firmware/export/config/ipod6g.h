@@ -75,7 +75,9 @@
 /* define this if the unit uses a scrollwheel for navigation */
 #define HAVE_SCROLLWHEEL
 #define HAVE_WHEEL_ACCELERATION
-#define WHEEL_ACCEL_START 270
+/* RockWheel's tuning, as on the Video and the photo: acceleration starts
+   later, so a slow turn moves row by row */
+#define WHEEL_ACCEL_START 360
 #define WHEEL_ACCELERATION 3
 
 /* Define this if you can detect headphones */
