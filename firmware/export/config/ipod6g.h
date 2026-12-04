@@ -303,3 +303,7 @@
    Rockbox does and writes no SysInfoExtended */
 #define HAVE_RW_NO_ITUNES
 #endif
+
+/* RockWheel's library rooms, as on the Video (tagcache.c LIBRARY_ROWS_MAX,
+   settings_list.c): up to 65000 songs; the 6G always has 64 MB */
+#define HAVE_RW_LARGE_LIBRARY

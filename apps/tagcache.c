@@ -8288,7 +8288,7 @@ int tagcache_entry_count(void)
    The simulator's buffers of 32 MB, less a device's dircache, left the
    music 10 MB at 33174 songs with the library's rooms, and 2.7 MB at 65000
    with the settings', as before them. */
-#if defined(HAVE_TC_RAMCACHE) && (defined(IPOD_VIDEO) || defined(IPOD_COLOR)) \
+#if defined(HAVE_TC_RAMCACHE) && defined(HAVE_RW_LARGE_LIBRARY) \
     && !defined(__PCTOOL__) && !defined(PLUGIN)
 #define LIBRARY_ROWS_MAX    65000
 #define LISTS_EXTRA_ROWS    64  /* past the songs: the rows at the top of Songs */

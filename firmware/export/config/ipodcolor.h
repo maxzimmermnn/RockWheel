@@ -270,6 +270,11 @@
 #define TARGET_EXTRA_THREADS 4
 #endif
 
+/* RockWheel's library rooms: up to 65000 songs in the lists and playlists,
+   their memory shared out at boot (tagcache.c LIBRARY_ROWS_MAX), and Max
+   Playlist Size up to as many (settings_list.c) */
+#define HAVE_RW_LARGE_LIBRARY
+
 #define BOOTFILE_EXT "ipod"
 #define BOOTFILE "rockbox." BOOTFILE_EXT
 

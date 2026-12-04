@@ -1727,24 +1727,22 @@ const struct settings_list settings[] = {
                 set_poweroff_timeout),
     INT_SETTING(F_BANFROMQS, max_files_in_playlist,
                 LANG_MAX_FILES_IN_PLAYLIST,
-#if CONFIG_CPU == PP5002 || CONFIG_CPU == PP5020 || CONFIG_CPU == PP5022
-                  /** Slow CPU benefits greatly from building smaller playlists
-                  On the iPod Mini 2nd gen, creating a playlist of 2000 entries takes around 10 seconds.
-                  The iPod Video and Photo play a whole library like the stock
-                  iPod; the database writes its playlists to a file and loads
-                  that, which is quick (tagtree.c) */
-#if defined(IPOD_VIDEO) || defined(IPOD_COLOR)
+#ifdef HAVE_RW_LARGE_LIBRARY
+                  /* The iPod Video, Photo and Classic play a whole library
+                  like the stock iPod; the database writes its playlists to a
+                  file and loads that, which is quick (tagtree.c) */
                   32000,
-#else
+#elif CONFIG_CPU == PP5002 || CONFIG_CPU == PP5020 || CONFIG_CPU == PP5022
+                  /** Slow CPU benefits greatly from building smaller playlists
+                  On the iPod Mini 2nd gen, creating a playlist of 2000 entries takes around 10 seconds. */
                   2000,
-#endif
 #elif MEMORYSIZE > 1
                   10000,
 #else
                   400,
 #endif
                   "max files in playlist", UNIT_INT, 1000,
-#if defined(IPOD_VIDEO) || defined(IPOD_COLOR)
+#ifdef HAVE_RW_LARGE_LIBRARY
                   /* by hand as far as a library raises it at boot, where
                      the setting is the least (tagcache_playlist_room()) */
                   65000,
