@@ -3413,7 +3413,11 @@ static const char * NO_INLINE title_above(char *buf, size_t size)
         root_len--;
     const size_t dir_len = slash - lp.file;
     if (dir_len == root_len && !strncasecmp(lp.file, buf, dir_len))
+#ifdef HAVE_RW_NO_ITUNES
+        return str(LANG_PLAYLISTS); /* no Unsynced: all at the top */
+#else
         return str(ip_is_synced(lp.file) ? LANG_PLAYLISTS : LANG_UNSYNCED);
+#endif
     const char *start = slash;
     while (start > lp.file && start[-1] != '/')
         start--;

@@ -198,6 +198,16 @@ static void catalog_count(void)
     bool makes = false;
     if (flags & BROWSE_ON_THE_GO)
     {
+#ifdef HAVE_RW_NO_ITUNES
+        /* none synced from the computer: the catalogue's top is where all
+           its playlists are, and they are made there, as in its folders */
+        if (tc.dirlevel == 0)
+        {
+            catalog_otg = true;
+            catalog_otg_empty = otg_empty();
+        }
+        makes = true;
+#else
         if (tc.dirlevel == 0 && !catalog_mine)
         {
             catalog_leads[catalog_lead++] = LEAD_UNSYNCED;
@@ -209,6 +219,7 @@ static void catalog_count(void)
                the computer's is: none in a folder from Music, at any
                depth */
             makes = catalog_mine;
+#endif
     }
     else if (flags & BROWSE_PICK_FOLDER)
     {
@@ -1593,9 +1604,14 @@ bool tree_catalog_show_item(char *name, int attr, struct tree_context *c)
     (void)attr;
     if (c->dirlevel != 0)
         return true;
+#ifdef HAVE_RW_NO_ITUNES
+    (void)name;
+    return true; /* no Unsynced: all of it at the top */
+#else
     char path[MAX_PATH];
     ft_assemble_path(path, sizeof(path), c->currdir, name);
     return ip_is_synced(path) != catalog_mine;
+#endif
 }
 
 /* Of the catalogue opened at a file, as it gives it below its root: whether
