@@ -170,7 +170,7 @@ recorder/peakmeter.c
 #if defined(HAVE_ALBUMART) || defined(HAVE_JPEG)
 recorder/resize.c
 #endif
-#ifdef HAVE_JPEG
+#if defined(HAVE_JPEG) || defined(HAVE_RW_PLAYLIST_FILE_COVERS)
 recorder/jpeg_load.c
 #ifdef CPU_ARM
 recorder/jpeg_idct_arm.S

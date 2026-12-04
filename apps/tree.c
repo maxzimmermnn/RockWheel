@@ -670,6 +670,10 @@ static int tree_catalog_cover(int selected_item, void *data,
     const bool found = catalog_row(selected_item, &row, &folder);
     if (folder || (found && row.folder))
         return LIST_COVER_FOLDER;
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    if (found && row.file_covers)
+        return lp_rows_file_collage(row.album, row.albums, pixels);
+#endif
     return found ? list_covers_collage(row.album, row.albums, pixels)
                  : LIST_COVER_NOTE;
 }

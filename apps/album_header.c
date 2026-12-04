@@ -1162,6 +1162,70 @@ static void playlist_texts(const struct gui_synclist *list, const char *name,
     count_rows(list, font);
 }
 
+#if defined(HAVE_RW_PLAYLIST_FILE_COVERS) && defined(ITUNESDB_HAVE_ART)
+void album_header_cover_fill(const fb_data *src, int src_side, fb_data *dst,
+                             int w, int h)
+{
+    const int s = MAX(w, h);
+    const int ox = (s - w) / 2, oy = (s - h) / 2;
+    for (int y = 0; y < h; y++)
+    {
+        const int v0 = (y + oy) * src_side / s;
+        const int v1 = MAX((y + oy + 1) * src_side / s, v0 + 1);
+        for (int x = 0; x < w; x++)
+        {
+            const int u0 = (x + ox) * src_side / s;
+            const int u1 = MAX((x + ox + 1) * src_side / s, u0 + 1);
+            uint32_t r = 0, g = 0, b = 0;
+            for (int v = v0; v < v1; v++)
+            {
+                for (int u = u0; u < u1; u++)
+                {
+                    const fb_data p = src[v * src_side + u];
+                    r += p >> 11;
+                    g += (p >> 5) & 0x3f;
+                    b += p & 0x1f;
+                }
+            }
+            const uint32_t n = (u1 - u0) * (v1 - v0);
+            dst[y * w + x] = (fb_data)(((r + n / 2) / n) << 11
+                                       | ((g + n / 2) / n) << 5
+                                       | ((b + n / 2) / n));
+        }
+    }
+}
+
+void album_header_file_collage(const fb_data *const *covers, int n,
+                               int src_side)
+{
+    const int side = COVER_SIZE;
+    n = MIN(n, ALBUM_HEADER_COLLAGE);
+    /* none of the database's: what's read for it isn't shown, and the next
+       collage of no songs is looked for again (find_collage()) */
+    cover.wanted++;
+    cover.to_read = false;
+    cover.came = true;
+    cover.known = true;
+    cover.is_collage = true;
+    for (int k = 0; k < ALBUM_HEADER_COLLAGE; k++)
+        cover.collage[k] = -2;
+    cover.side = side;
+    cover.reason = 0;
+    collage_cells(n, side);
+    fb_data *pixels = cover.pixels;
+    for (int k = 0; k < n; k++)
+    {
+        album_header_cover_fill(covers[k], src_side, pixels,
+                                cover.cell[k].w, cover.cell[k].h);
+        cover.cell[k].ok = true;
+        pixels += cover.cell[k].w * cover.cell[k].h;
+    }
+    cover.cells = n;
+    cover.height = side;
+    cover.width = n > 0 ? side : 0;
+}
+#endif
+
 int album_header_open_playlist(struct gui_synclist *list, const char *name,
                                int songs, unsigned long seconds,
                                const int32_t *collage, int rows_after)

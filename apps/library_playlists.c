@@ -66,6 +66,11 @@
 #include <limits.h>
 #include "metadata.h"
 #endif
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+#include "bmp.h"
+#include "jpeg_load.h"
+#include "gui/line.h"
+#endif
 
 /* Rockbox's viewer read them a window of 200 lines at a time from the file,
    again as it scrolled past one, and looked up each title as it showed,
@@ -121,6 +126,11 @@ struct lp_head {
 static unsigned headers_unknown;
 /* What the last whole pass of Updating Library saw (below, struct lp_mark) */
 #define LP_MARK      LP_DIR "/catalog.dat"
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+/* the covers of songs outside the library (load_covers()) */
+#define COVERS_KEY   LP_DIR "/covers.key"
+#define COVERS_PIX   LP_DIR "/covers.pix"
+#endif
 
 /* Playlists' rows with their covers (Playlist Covers), kept as an index's
    head is written (below, "Playlists' rows") */
@@ -1469,6 +1479,11 @@ static int index_make(const char *file, struct lp_song *songs, int max,
 #define LP_ROW_FOLDER   0x0001
 /* 0x0002, Unsynced's once, never read: older files have it */
 #define LP_ROW_UNKNOWN  0x0004 /* its songs not known: no second line */
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+/* its collage's albums are covers of songs outside the library, by their
+   slots (load_covers()) */
+#define LP_ROW_FILE_COVERS 0x0008
+#endif
 /* the head's flags: the pass had more playlists and folders than it keeps,
    Playlist Covers off for the library as it is, the file there so that the
    next boots skip the pass as before. A file of it stops the pass whatever
@@ -1731,14 +1746,9 @@ static void rows_drop(uint64_t hash)
 }
 
 #ifdef HAVE_RW_PLAYLIST_FILE_VIEW
-static uint32_t tags_seconds(const char *file);
-/* its songs' length with those the database hasn't, which the index's
-   head leaves out, as its screen's header shows it */
-static void row_add_file_seconds(struct lp_row *r, const char *file)
-{
-    if (r->seconds != LP_HEADER_UNKNOWN)
-        r->seconds += tags_seconds(file);
-}
+struct lp_tags_head;
+static bool tags_head(const char *file, struct lp_tags_head *head);
+static void row_add_file_seconds(struct lp_row *r, const char *file);
 #endif
 
 /* a row's values from an index's state: its collage's songs' albums by their
@@ -1753,6 +1763,9 @@ static void row_set(struct lp_row *r, int count, const struct lp_state *state)
     r->count = MAX(count, 0);
     r->seconds = state->seconds;
     r->flags &= ~LP_ROW_UNKNOWN;
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    r->flags &= ~LP_ROW_FILE_COVERS;
+#endif
     int n = 0;
     for (int k = 0; k < LP_COLLAGE && state->collage_seen != LP_HEADER_UNKNOWN
                     && state->collage[k] >= 0; k++)
@@ -2036,6 +2049,9 @@ bool lp_rows_find(uint64_t hash, struct lp_row_shown *shown)
     shown->albums = 0;
     for (int k = 0; k < LP_COLLAGE && r->album[k] != LP_NO_ALBUM; k++)
         shown->album[shown->albums++] = r->album[k];
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    shown->file_covers = r->flags & LP_ROW_FILE_COVERS;
+#endif
     return true;
 }
 
@@ -2511,6 +2527,10 @@ static void remove_gone(void)
             continue;
         bool keep = !strcasecmp(e->d_name, LP_MARK + sizeof(LP_DIR))
                     || !strcasecmp(e->d_name, LP_ROWS_FILE + sizeof(LP_DIR))
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+                    || !strcasecmp(e->d_name, COVERS_KEY + sizeof(LP_DIR))
+                    || !strcasecmp(e->d_name, COVERS_PIX + sizeof(LP_DIR))
+#endif
                     || !strcasecmp(e->d_name, LP_PLAYING + sizeof(LP_DIR))
                     || !strcasecmp(e->d_name, LP_PLAYING2 + sizeof(LP_DIR))
                     || !strcasecmp(e->d_name, LP_PLAYING_FROM + sizeof(LP_DIR));
@@ -2719,6 +2739,20 @@ static struct {
        the length of those shown, which the index's head leaves out */
     bool merged;
     unsigned long file_seconds;
+    /* the slots of its tile's covers as its tags have them (tags_write()) */
+    int32_t tag_slots[LP_COLLAGE];
+    int tag_slot_count;
+#endif
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    /* the covers of their albums, at the pool's top (load_covers()) */
+    struct lp_cover *cover;
+    fb_data *cover_pixels;
+    int cover_count, cover_todo;
+    /* the rows last drawn, whose covers are made first */
+    int cover_first, cover_rows;
+    /* those made since it opened, and how long they took */
+    int covers_made;
+    long covers_ticks, cover_most;
 #endif
 } lp;
 
@@ -2732,13 +2766,16 @@ static struct {
    LP_DIR "/<hash>.tag", for the playlist's file as it is (tags_open()) */
 #define LP_FILE_SONG    0xfffffffeu
 #define LP_TAGS_MAGIC   0x504c5447 /* "PLTG" */
-#define LP_TAGS_VERSION 2
+#define LP_TAGS_VERSION 4
 
 struct lp_tags_head {
     uint32_t magic, version;
     uint32_t size, time;    /* of the playlist's file they are of */
     uint32_t count;
     uint32_t seconds;       /* its songs' together, for the catalogue's row */
+    /* the covers its row's tile is made of, by their slots (load_covers()) */
+    uint32_t slot_count;
+    int32_t slots[LP_COLLAGE];
 };
 
 /* one song's, its texts after it, without their ends */
@@ -2746,7 +2783,23 @@ struct lp_tag {
     uint32_t line;          /* its song's, LP_NO_LINE past the last */
     uint32_t seconds;
     uint16_t title, artist; /* their lengths */
+    uint32_t pic_type;      /* its own picture's (enum mp3_aa_type, with its
+                               flags), 0 for none; where it is in the file */
+    uint32_t pic_pos, pic_size;
+    uint64_t album;         /* itunesdb_album_key(), its own path's without
+                               an album */
 };
+
+/* What a shown song the database hasn't has after its texts in the pool,
+   not aligned (file_song_info()) */
+struct lp_file_info {
+    uint32_t seconds;
+    uint32_t pic_type, pic_pos, pic_size;
+    uint64_t album;
+    int32_t cover;          /* of lp's covers (load_covers()), or LP_COVER_* */
+};
+#define LP_COVER_NOTE        (-1)
+#define LP_COVER_UNSUPPORTED (-2)
 
 static bool is_file_song(int song)
 {
@@ -2765,12 +2818,22 @@ static const char *file_song_path(int song)
     return artist + strlen(artist) + 1;
 }
 
-static uint32_t file_song_seconds(int song)
+static char *file_song_info_at(int song)
 {
     const char *path = file_song_path(song);
-    uint32_t seconds;
-    memcpy(&seconds, path + strlen(path) + 1, sizeof(seconds));
-    return seconds;
+    return (char *)path + strlen(path) + 1;
+}
+
+static struct lp_file_info file_song_info(int song)
+{
+    struct lp_file_info info;
+    memcpy(&info, file_song_info_at(song), sizeof(info));
+    return info;
+}
+
+static uint32_t file_song_seconds(int song)
+{
+    return file_song_info(song).seconds;
 }
 
 /* a shown song's for the list's speaker: its entry's, as
@@ -2792,6 +2855,10 @@ static void tags_path(char *buf, size_t size)
         strmemccpy(ext, ".tag", size - (ext - buf));
 }
 
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+static bool collage_slots(int32_t *slots, int *n);
+#endif
+
 /* The tags of the shown songs the database hasn't, for the file as it is
    now */
 static void tags_write(void)
@@ -2811,6 +2878,14 @@ static void tags_write(void)
             head.seconds += file_song_seconds(i);
         }
     }
+    lp.tag_slot_count = 0;
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    int n;
+    if (collage_slots(lp.tag_slots, &n))
+        lp.tag_slot_count = n;
+#endif
+    head.slot_count = lp.tag_slot_count;
+    memcpy(head.slots, lp.tag_slots, sizeof(head.slots));
     mkdir(LP_DIR);
     struct fw w;
     bool ok = fw_open(&w, path, FW_CACHE, block, sizeof(block));
@@ -2821,10 +2896,13 @@ static void tags_write(void)
             continue;
         const char *title = lp.pool + lp.names[i];
         const char *artist = file_song_artist(i);
+        const struct lp_file_info info = file_song_info(i);
         const struct lp_tag tag = {
-            .line = lp.songs[i].line, .seconds = file_song_seconds(i),
+            .line = lp.songs[i].line, .seconds = info.seconds,
             .title = MIN(strlen(title), 0xffff),
             .artist = MIN(strlen(artist), 0xffff),
+            .pic_type = info.pic_type, .pic_pos = info.pic_pos,
+            .pic_size = info.pic_size, .album = info.album,
         };
         ok = fw_put(&w, &tag, sizeof(tag)) && fw_put(&w, title, tag.title)
              && fw_put(&w, artist, tag.artist);
@@ -2832,26 +2910,49 @@ static void tags_write(void)
     fw_close(&w, ok);
 }
 
-/* The length of a playlist's songs the database hasn't, as kept for its
-   file as it is; 0 if none are */
-static uint32_t tags_seconds(const char *file)
+/* The head of the tags kept of a playlist's songs the database hasn't, if
+   they are of its file as it is */
+static bool tags_head(const char *file, struct lp_tags_head *head)
 {
     char path[MAX_PATH];
     index_path(itunesdb_path_hash(file), path, sizeof(path));
     char *ext = strrchr(path, '.');
     if (ext)
         strmemccpy(ext, ".tag", sizeof(path) - (ext - path));
-    struct lp_tags_head head;
     const int fd = open(path, O_RDONLY);
     if (fd < 0)
-        return 0;
-    const bool ok = read(fd, &head, sizeof(head)) == sizeof(head)
-                    && head.magic == LP_TAGS_MAGIC
-                    && head.version == LP_TAGS_VERSION
-                    && head.size == (uint32_t)file_size(file)
-                    && head.time == (uint32_t)file_time(file);
+        return false;
+    const bool ok = read(fd, head, sizeof(*head)) == sizeof(*head)
+                    && head->magic == LP_TAGS_MAGIC
+                    && head->version == LP_TAGS_VERSION
+                    && head->size == (uint32_t)file_size(file)
+                    && head->time == (uint32_t)file_time(file);
     close(fd);
-    return ok ? head.seconds : 0;
+    return ok;
+}
+
+/* its songs' length with those the database hasn't, which the index's
+   head leaves out, as its screen's header shows it; and without a cover of
+   the database's, its tile of theirs */
+static void row_add_file_seconds(struct lp_row *r, const char *file)
+{
+    struct lp_tags_head head;
+    if (!tags_head(file, &head))
+        return;
+    if (r->seconds != LP_HEADER_UNKNOWN)
+        r->seconds += head.seconds;
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    if (r->album[0] != LP_NO_ALBUM || head.slot_count == 0)
+        return;
+    int n = 0;
+    for (uint32_t k = 0; k < MIN(head.slot_count, LP_COLLAGE); k++)
+    {
+        if (head.slots[k] >= 0 && head.slots[k] < LP_NO_ALBUM)
+            r->album[n++] = head.slots[k];
+    }
+    if (n > 0)
+        r->flags |= LP_ROW_FILE_COVERS;
+#endif
 }
 
 /* The kept tags as they're read, in the order of the songs' lines */
@@ -2894,6 +2995,8 @@ static void tags_open(void)
         return;
     }
     tags.left = head.count;
+    lp.tag_slot_count = MIN(head.slot_count, LP_COLLAGE);
+    memcpy(lp.tag_slots, head.slots, sizeof(lp.tag_slots));
     tags_next();
 }
 
@@ -2901,7 +3004,7 @@ static void tags_open(void)
    artist, its length into *seconds: false if none are kept for it, or
    they don't fit in room */
 static bool tags_take(uint32_t line, char *name, size_t room, size_t path_len,
-                      uint32_t *seconds)
+                      struct lp_file_info *info)
 {
     while (tags.next.line != LP_NO_LINE && tags.next.line < line)
     {
@@ -2912,7 +3015,7 @@ static bool tags_take(uint32_t line, char *name, size_t room, size_t path_len,
     if (tags.next.line != line)
         return false;
     const size_t t = tags.next.title, a = tags.next.artist;
-    if (t + a + path_len + 3 + sizeof(*seconds) > room)
+    if (t + a + path_len + 3 + sizeof(*info) > room)
         return false;
     if (read(tags.fd, name, t) != (ssize_t)t
         || read(tags.fd, name + t + 1, a) != (ssize_t)a)
@@ -2922,7 +3025,11 @@ static bool tags_take(uint32_t line, char *name, size_t room, size_t path_len,
     }
     name[t] = '\0';
     name[t + 1 + a] = '\0';
-    *seconds = tags.next.seconds;
+    *info = (struct lp_file_info){
+        .seconds = tags.next.seconds, .pic_type = tags.next.pic_type,
+        .pic_pos = tags.next.pic_pos, .pic_size = tags.next.pic_size,
+        .album = tags.next.album, .cover = LP_COVER_NOTE,
+    };
     tags_next();
     return true;
 }
@@ -2930,7 +3037,7 @@ static bool tags_take(uint32_t line, char *name, size_t room, size_t path_len,
 /* Read from the song's file: its title, else its file's name, and its
    artist, into the pool at name; false if they don't fit in room */
 static bool tags_read_file(const char *path, char *name, size_t room,
-                           size_t path_len, uint32_t *seconds)
+                           size_t path_len, struct lp_file_info *info)
 {
     /* not on the stack: the screen's is a menu's, 8 KB */
     static struct mp3entry id3;
@@ -2954,11 +3061,25 @@ static bool tags_read_file(const char *path, char *name, size_t room,
                        : id3.artist && id3.artist[0] ? id3.artist
                        : id3.albumartist ? id3.albumartist : "";
     const size_t t = strlen(title), a = strlen(artist);
-    if (t + a + path_len + 3 + sizeof(*seconds) > room)
+    if (t + a + path_len + 3 + sizeof(*info) > room)
         return false;
     memcpy(name, title, t + 1);
     memcpy(name + t + 1, artist, a + 1);
-    *seconds = ok ? id3.length / 1000 : 0;
+    *info = (struct lp_file_info){ .seconds = ok ? id3.length / 1000 : 0,
+                                   .cover = LP_COVER_NOTE };
+    if (ok && id3.has_embedded_albumart && id3.albumart.size > 0)
+    {
+        info->pic_type = id3.albumart.type;
+        info->pic_pos = id3.albumart.pos;
+        info->pic_size = id3.albumart.size;
+    }
+    /* its album's, as the library's covers go by it; a song without an
+       album its own, as the folder may be /Playlist-Tracks' of many */
+    const char *album_artist = ok && id3.albumartist && id3.albumartist[0]
+                               ? id3.albumartist : ok ? id3.artist : NULL;
+    info->album = ok && id3.album && id3.album[0]
+                  ? itunesdb_album_key(id3.album, album_artist, path)
+                  : itunesdb_path_hash(path);
     return true;
 }
 
@@ -3063,8 +3184,8 @@ static int NO_INLINE load_merged(int n, size_t pool_size)
             if (!path || !file_exists(path))
                 continue;
             const size_t path_len = strlen(path);
-            uint32_t seconds = 0;
-            bool got = tags_take(song.line, name, room, path_len, &seconds);
+            struct lp_file_info info;
+            bool got = tags_take(song.line, name, room, path_len, &info);
             if (!got)
             {
                 if (!fresh && !lp.waited)
@@ -3072,7 +3193,7 @@ static int NO_INLINE load_merged(int n, size_t pool_size)
                     splash(0, ID2P(LANG_WAIT));
                     lp.waited = true;
                 }
-                got = tags_read_file(path, name, room, path_len, &seconds);
+                got = tags_read_file(path, name, room, path_len, &info);
                 fresh += got;
             }
             if (!got)
@@ -3087,11 +3208,11 @@ static int NO_INLINE load_merged(int n, size_t pool_size)
             at += strlen(at) + 1;
             memcpy(at, path, path_len + 1);
             at += path_len + 1;
-            memcpy(at, &seconds, sizeof(seconds));
+            memcpy(at, &info, sizeof(info));
             lp.songs[w] = song;
             lp.names[w++] = used;
-            used = at + sizeof(seconds) - lp.pool;
-            lp.file_seconds += seconds;
+            used = at + sizeof(info) - lp.pool;
+            lp.file_seconds += info.seconds;
         }
         yield();
     }
@@ -3140,6 +3261,471 @@ static void index_write_merged(void)
     lp.state.unmatched = lp.state.lines - count;
     lp_index_write(lp.file, db, count, &lp.state);
 }
+
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+/* The covers of those songs, as Covers in Lists shows the library's: made
+   on the iPod of each album's own picture, the first of its songs' with
+   one, as the list shows them, and kept for every playlist in LP_DIR, so
+   that a playlist written again by the computer has its covers still. One
+   an album (itunesdb_album_key()), in COVERS_PIX a slot each, found by
+   COVERS_KEY; a picture that can't be decoded, as a PNG or a progressive
+   JPEG, kept there as such, to show its "?" (cover_caution.h) */
+#define COVERS_MAGIC    0x504c434b /* "PLCK" */
+#define COVERS_VERSION  2
+/* kept as large as a header's cover (album_header.c), shown in the rows as
+   small as theirs */
+#define COVER_BIG       60
+#define BIG_PIXELS      (COVER_BIG * COVER_BIG)
+#define BIG_BYTES       (BIG_PIXELS * (int)sizeof(fb_data))
+#define COVER_SIDE      LINE_COVER_SIZE
+#define COVER_PIXELS    (COVER_SIDE * COVER_SIDE)
+#define COVER_BYTES     (COVER_PIXELS * (int)sizeof(fb_data))
+/* the pool's room left below the covers: the decoder's (JPEG_DECODE_OVERHEAD
+   and its picture), and lp_remove()'s and make_copy()'s */
+#define COVERS_RESERVE  (128 * 1024)
+
+struct covers_head {
+    uint32_t magic, version, side, count;
+};
+
+struct covers_entry {
+    uint64_t album;
+    int32_t slot;           /* in COVERS_PIX, or COVER_BAD */
+    uint32_t unused;
+};
+
+/* an album's cover in memory: its state, or its slot's */
+#define COVER_TODO  (-1)    /* to be made */
+#define COVER_BAD   (-2)    /* can't be shown */
+struct lp_cover {
+    uint64_t album;
+    int32_t state;          /* its slot, COVER_TODO or COVER_BAD */
+    int16_t song;           /* one of the songs whose picture it is made of */
+    int16_t unused;
+};
+
+/* The covers of the shown songs' albums: as many as the pool has room for
+   above what it has, those made before read, the others to make
+   (cover_make()); the songs past them show the note */
+static void NO_INLINE load_covers(void)
+{
+    lp.cover_count = lp.cover_todo = 0;
+    lp.covers_made = 0;
+    lp.covers_ticks = lp.cover_most = 0;
+    lp.cover = NULL;
+    if (!list_covers_wanted())
+        return;
+    char *const end = lp.pool + lp.pool_size;
+    char *const free_start =
+        (char *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 8);
+    const size_t reserve = COVERS_RESERVE + (size_t)lp.total * sizeof(struct lp_song);
+    if (free_start + reserve >= end)
+        return;
+    const size_t each = sizeof(struct lp_cover) + COVER_BYTES;
+    const int most = (end - free_start - reserve) / each;
+    /* the albums, at the free room's start first: of the songs with a
+       JPEG; then the others have their album's, if one of its songs has
+       one, else the note, or the "?" for a picture of another kind */
+    struct lp_cover *list = (struct lp_cover *)free_start;
+    int n = 0;
+    for (int pass = 0; pass < 2; pass++)
+    {
+        for (int i = 0; i < lp.count; i++)
+        {
+            if (!is_file_song(i))
+                continue;
+            struct lp_file_info info = file_song_info(i);
+            const int type = info.pic_type & AA_CLEAR_FLAGS_MASK;
+            if ((type == AA_TYPE_JPG) != (pass == 0))
+                continue;
+            int k = 0;
+            while (k < n && list[k].album != info.album)
+                k++;
+            if (k == n && pass == 0 && n < most)
+                list[n++] = (struct lp_cover){ .album = info.album,
+                                               .state = COVER_TODO,
+                                               .song = i };
+            info.cover = k < n ? k
+                       : type == AA_TYPE_UNKNOWN || type == AA_TYPE_JPG
+                         ? LP_COVER_NOTE : LP_COVER_UNSUPPORTED;
+            memcpy(file_song_info_at(i), &info, sizeof(info));
+        }
+    }
+    if (n == 0)
+        return;
+    /* their pixels at the pool's top, and the list under them */
+    fb_data *pixels = (fb_data *)ALIGN_DOWN((uintptr_t)end - n * COVER_BYTES, 8);
+    struct lp_cover *cover = (struct lp_cover *)
+        ALIGN_DOWN((uintptr_t)pixels - n * sizeof(struct lp_cover), 8);
+    memmove(cover, list, n * sizeof(*cover));
+    lp.cover = cover;
+    lp.cover_pixels = pixels;
+    lp.cover_count = n;
+    lp.pool_size = (char *)cover - lp.pool;
+    /* those made before */
+    int fd = open(COVERS_KEY, O_RDONLY);
+    struct covers_head head;
+    if (fd >= 0 && read(fd, &head, sizeof(head)) == sizeof(head)
+        && head.magic == COVERS_MAGIC && head.version == COVERS_VERSION
+        && head.side == COVER_BIG)
+    {
+        struct covers_entry block[32];
+        for (uint32_t done = 0; done < head.count; )
+        {
+            const int want = MIN(head.count - done, ARRAYLEN(block));
+            const ssize_t got = read(fd, block, want * sizeof(block[0]));
+            if (got != (ssize_t)(want * sizeof(block[0])))
+                break;
+            for (int e = 0; e < want; e++)
+            {
+                for (int k = 0; k < n; k++)
+                {
+                    if (cover[k].album == block[e].album)
+                        cover[k].state = block[e].slot;
+                }
+            }
+            done += want;
+        }
+    }
+    if (fd >= 0)
+        close(fd);
+    fd = open(COVERS_PIX, O_RDONLY);
+    fb_data *big = (fb_data *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 8);
+    for (int k = 0; k < n; k++)
+    {
+        if (cover[k].state >= 0)
+        {
+            if (fd >= 0
+                && lseek(fd, (off_t)cover[k].state * BIG_BYTES, SEEK_SET) >= 0
+                && read(fd, big, BIG_BYTES) == BIG_BYTES)
+                album_header_cover_fill(big, COVER_BIG, pixels + k * COVER_PIXELS,
+                                        COVER_SIDE, COVER_SIDE);
+            else
+                cover[k].state = COVER_TODO;
+        }
+        lp.cover_todo += cover[k].state == COVER_TODO;
+    }
+    if (fd >= 0)
+        close(fd);
+}
+
+/* An album's cover made, or none, kept for every playlist: its slot, or
+   COVER_BAD */
+static int32_t covers_keep(uint64_t album, const fb_data *pixels)
+{
+    mkdir(LP_DIR);
+    int fd = open(COVERS_KEY, O_RDWR | O_CREAT, 0666);
+    if (fd < 0)
+        return COVER_BAD;
+    struct covers_head head;
+    if (read(fd, &head, sizeof(head)) != sizeof(head)
+        || head.magic != COVERS_MAGIC || head.version != COVERS_VERSION
+        || head.side != COVER_BIG)
+    {
+        /* made anew, and its pictures with it */
+        head = (struct covers_head){ .magic = COVERS_MAGIC,
+                                     .version = COVERS_VERSION,
+                                     .side = COVER_BIG };
+        remove(COVERS_PIX);
+        ftruncate(fd, 0);
+    }
+    int32_t slot = COVER_BAD;
+    if (pixels)
+    {
+        /* a picture's after the last, those of a cut off before its entry
+           written over */
+        const int pix = open(COVERS_PIX, O_RDWR | O_CREAT, 0666);
+        if (pix >= 0)
+        {
+            const off_t size = lseek(pix, 0, SEEK_END);
+            const int32_t at = size > 0 ? size / BIG_BYTES : 0;
+            if (lseek(pix, (off_t)at * BIG_BYTES, SEEK_SET) >= 0
+                && write(pix, pixels, BIG_BYTES) == BIG_BYTES)
+                slot = at;
+            close(pix);
+        }
+        if (slot < 0)
+        {
+            close(fd);
+            return COVER_BAD;
+        }
+    }
+    const struct covers_entry entry = { .album = album, .slot = slot };
+    bool ok = lseek(fd, sizeof(head) + (off_t)head.count * sizeof(entry),
+                    SEEK_SET) >= 0
+              && write(fd, &entry, sizeof(entry)) == sizeof(entry);
+    if (ok)
+    {
+        head.count++;
+        ok = lseek(fd, 0, SEEK_SET) >= 0
+             && write(fd, &head, sizeof(head)) == sizeof(head);
+    }
+    close(fd);
+    return slot;
+}
+
+/* The cover of album k made of its song's picture, into memory and kept */
+static void cover_make(int k)
+{
+    struct lp_cover *cover = &lp.cover[k];
+    const struct lp_file_info info = file_song_info(cover->song);
+    const long start = current_tick;
+    /* the decoder's room, under the covers */
+    char *room = (char *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 8);
+    const int size = lp.pool + lp.pool_size - room;
+    bool made = false;
+    const int fd = open(file_song_path(cover->song), O_RDONLY);
+    if (fd >= 0 && size > 0 && lseek(fd, info.pic_pos, SEEK_SET) >= 0)
+    {
+        struct bitmap bm = { .width = COVER_BIG, .height = COVER_BIG,
+                             .data = (unsigned char *)room };
+        cpu_boost(true);
+        const int rc = clip_jpeg_fd(fd, info.pic_type & ~AA_CLEAR_FLAGS_MASK,
+                                    info.pic_size, &bm, size,
+                                    FORMAT_NATIVE | FORMAT_DITHER
+                                    | FORMAT_RESIZE, NULL);
+        cpu_boost(false);
+        made = rc > 0 && bm.width == COVER_BIG && bm.height == COVER_BIG;
+    }
+    if (fd >= 0)
+        close(fd);
+    if (made)
+        album_header_cover_fill((const fb_data *)room, COVER_BIG,
+                                lp.cover_pixels + k * COVER_PIXELS,
+                                COVER_SIDE, COVER_SIDE);
+    const int32_t slot = covers_keep(cover->album,
+                                     made ? (const fb_data *)room : NULL);
+    cover->state = made ? MAX(slot, 0) : COVER_BAD;
+    lp.cover_todo--;
+    const long ticks = current_tick - start;
+    lp.covers_made++;
+    lp.covers_ticks += ticks;
+    lp.cover_most = MAX(lp.cover_most, ticks);
+}
+
+static int song_of(int row);
+static bool is_song_row(int row);
+
+/* The covers of the header's collage and the playlist's tile, as the
+   library's are of its first albums with one: of the first songs' albums
+   whose covers are made or to be made, n of them into cover[]; true if
+   all of those are made */
+static bool collage_covers(int *cover, int *n)
+{
+    *n = 0;
+    bool made = true;
+    for (int i = 0; i < lp.count && *n < LP_COLLAGE; i++)
+    {
+        if (!is_file_song(i))
+            continue;
+        const int c = file_song_info(i).cover;
+        if (c < 0 || !lp.cover || c >= lp.cover_count
+            || lp.cover[c].state == COVER_BAD)
+            continue;
+        bool seen = false;
+        for (int k = 0; k < *n && !seen; k++)
+            seen = cover[k] == c;
+        if (seen)
+            continue;
+        cover[(*n)++] = c;
+        made = made && lp.cover[c].state >= 0;
+    }
+    return made;
+}
+
+/* their slots, if all are made */
+static bool collage_slots(int32_t *slots, int *n)
+{
+    int c[LP_COLLAGE];
+    if (!collage_covers(c, n))
+        return false;
+    for (int k = 0; k < *n; k++)
+        slots[k] = lp.cover[c[k]].state;
+    return true;
+}
+
+static void tags_write(void);
+
+/* Without a cover of the database's, the header's collage of theirs, once
+   all of it is made, read as large as it is kept; and the slots the tile
+   of its row in Playlists is made of, kept with its tags as they change */
+static void file_collage(void)
+{
+    int32_t slots[LP_COLLAGE];
+    int n;
+    if (!lp.merged || !lp.cover || !collage_slots(slots, &n))
+        return;
+    if (n != lp.tag_slot_count
+        || memcmp(slots, lp.tag_slots, n * sizeof(slots[0])))
+    {
+        tags_write();
+        rows_put(lp.file, lp.state.lines - lp.state.unmatched, &lp.state);
+    }
+    if (n == 0 || lp.state.collage[0] >= 0)
+        return;
+    fb_data *big = (fb_data *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 8);
+    if ((char *)(big + n * BIG_PIXELS) > lp.pool + lp.pool_size)
+        return;
+    const fb_data *covers[LP_COLLAGE];
+    const int fd = open(COVERS_PIX, O_RDONLY);
+    int got = 0;
+    for (int k = 0; k < n && fd >= 0; k++)
+    {
+        if (lseek(fd, (off_t)slots[k] * BIG_BYTES, SEEK_SET) >= 0
+            && read(fd, big + got * BIG_PIXELS, BIG_BYTES) == BIG_BYTES)
+        {
+            covers[got] = big + got * BIG_PIXELS;
+            got++;
+        }
+    }
+    if (fd >= 0)
+        close(fd);
+    if (got > 0)
+        album_header_file_collage(covers, got, COVER_BIG);
+}
+
+/* One cover to make while the list rests: of the header's collage first,
+   then of a row last drawn, else of the next song with one to make. True
+   if one was made */
+static bool covers_work(void)
+{
+    if (!lp.cover || lp.cover_todo <= 0)
+        return false;
+    int k = -1;
+    int c[LP_COLLAGE], n;
+    if (!collage_covers(c, &n))
+    {
+        for (int j = 0; j < n && k < 0; j++)
+        {
+            if (lp.cover[c[j]].state == COVER_TODO)
+                k = c[j];
+        }
+    }
+    for (int row = lp.cover_first; k < 0 && row < lp.cover_first + lp.cover_rows;
+         row++)
+    {
+        if (!is_song_row(row) || !is_file_song(song_of(row)))
+            continue;
+        const int c = file_song_info(song_of(row)).cover;
+        if (c >= 0 && lp.cover[c].state == COVER_TODO)
+            k = c;
+    }
+    for (int c = 0; k < 0 && c < lp.cover_count; c++)
+    {
+        if (lp.cover[c].state == COVER_TODO)
+            k = c;
+    }
+    if (k < 0)
+    {
+        lp.cover_todo = 0;
+        return false;
+    }
+    cover_make(k);
+    /* the header's, once its collage's covers are made */
+    bool of_collage = false;
+    for (int j = 0; j < n; j++)
+        of_collage = of_collage || c[j] == k;
+    if (of_collage)
+        file_collage();
+    if (lp.cover_todo == 0)
+        health_note("playlists: %d covers outside the library made in %ld ms "
+                    "(the most %ld ms)", lp.covers_made,
+                    lp.covers_ticks * 1000 / HZ, lp.cover_most * 1000 / HZ);
+    return true;
+}
+
+/* what a shown song the database hasn't has in its row's cover */
+static int file_song_cover(int song, const fb_data **pixels)
+{
+    const int c = file_song_info(song).cover;
+    if (c == LP_COVER_UNSUPPORTED)
+        return LIST_COVER_UNSUPPORTED;
+    if (c < 0 || !lp.cover || c >= lp.cover_count)
+        return LIST_COVER_NOTE;
+    if (lp.cover[c].state == COVER_BAD)
+        return LIST_COVER_UNSUPPORTED;
+    if (lp.cover[c].state < 0)
+        return LIST_COVER_NOTE;
+    *pixels = lp.cover_pixels + c * COVER_PIXELS;
+    return LIST_COVER_PIXELS;
+}
+
+/* The tiles made last, of their covers' slots: a screen of Playlists' */
+#define TILES 10
+static struct {
+    int32_t slots[LP_COLLAGE];
+    int n;
+    unsigned used;
+    fb_data pixels[COVER_PIXELS];
+} tiles[TILES];
+static unsigned tiles_used;
+
+int lp_rows_file_collage(const int *slots, int n, const fb_data **pixels)
+{
+    n = MIN(n, LP_COLLAGE);
+    if (n <= 0)
+        return LIST_COVER_NOTE;
+    int t = 0;
+    for (int i = 0; i < TILES; i++)
+    {
+        if (tiles[i].n == n)
+        {
+            bool same = true;
+            for (int k = 0; k < n && same; k++)
+                same = tiles[i].slots[k] == slots[k];
+            if (same)
+            {
+                tiles[i].used = ++tiles_used;
+                *pixels = tiles[i].pixels;
+                return LIST_COVER_PIXELS;
+            }
+        }
+        if (tiles[i].used < tiles[t].used)
+            t = i;
+    }
+    /* made of the covers as large as they're kept, as the header's */
+    static fb_data big[BIG_PIXELS];
+    const int fd = open(COVERS_PIX, O_RDONLY);
+    if (fd < 0)
+        return LIST_COVER_NOTE;
+    const int h = COVER_SIDE / 2, r = COVER_SIDE - h;
+    static fb_data cell[COVER_PIXELS];
+    bool ok = true;
+    for (int k = 0; k < n && ok; k++)
+    {
+        ok = lseek(fd, (off_t)slots[k] * BIG_BYTES, SEEK_SET) >= 0
+             && read(fd, big, BIG_BYTES) == BIG_BYTES;
+        if (!ok)
+            break;
+        /* as the library's (list_covers_collage()): 1 whole, 2 halves,
+           3 a half and two quarters, 4 quarters */
+        int x, y, w, ht;
+        if (n == 1)
+            x = 0, y = 0, w = COVER_SIDE, ht = COVER_SIDE;
+        else if (n == 2 || (n == 3 && k == 0))
+            x = k ? h : 0, y = 0, w = k ? r : h, ht = COVER_SIDE;
+        else
+        {
+            const int q = n == 3 ? k + 1 : k;
+            x = q & 1 ? h : 0, y = q & 2 ? h : 0;
+            w = q & 1 ? r : h, ht = q & 2 ? r : h;
+        }
+        album_header_cover_fill(big, COVER_BIG, cell, w, ht);
+        for (int row = 0; row < ht; row++)
+            memcpy(&tiles[t].pixels[(y + row) * COVER_SIDE + x],
+                   &cell[row * w], w * sizeof(fb_data));
+    }
+    close(fd);
+    if (!ok)
+        return LIST_COVER_NOTE;
+    for (int k = 0; k < n; k++)
+        tiles[t].slots[k] = slots[k];
+    tiles[t].n = n;
+    tiles[t].used = ++tiles_used;
+    *pixels = tiles[t].pixels;
+    return LIST_COVER_PIXELS;
+}
+#endif /* HAVE_RW_PLAYLIST_FILE_COVERS */
 #endif /* HAVE_RW_PLAYLIST_FILE_VIEW */
 
 static bool lp_load(void)
@@ -3198,6 +3784,12 @@ static bool lp_load(void)
 #ifdef HAVE_RW_PLAYLIST_FILE_VIEW
     lp.merged = false;
     lp.file_seconds = 0;
+    lp.tag_slot_count = 0;
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    /* those of the pool as it was are gone */
+    lp.cover = NULL;
+    lp.cover_count = lp.cover_todo = 0;
+#endif
     if (lp.state.unmatched > 0 && !lp.library
         && lp_in_file_order(lp.songs, n, &lp.state)
         && lp.state.lines <= (uint32_t)max
@@ -3209,6 +3801,9 @@ static bool lp_load(void)
             return false;
         lp.total = n;
         lp.merged = true;
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+        load_covers();
+#endif
         return true;
     }
 #endif
@@ -3540,7 +4135,11 @@ static int lp_cover(int row, void *data, const fb_data **pixels)
     (void)data;
 #ifdef HAVE_RW_PLAYLIST_FILE_VIEW
     if (is_song_row(row) && is_file_song(song_of(row)))
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+        return file_song_cover(song_of(row), pixels);
+#else
         return LIST_COVER_NOTE; /* no album of the database's */
+#endif
 #endif
     return is_song_row(row) ?
            list_covers_get(tagtree_song_album(lp.songs[song_of(row)].idx), pixels)
@@ -3564,6 +4163,10 @@ static void lp_before_draw(struct gui_synclist *list)
     }
     if (!lp.covers)
         return;
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    lp.cover_first = list->start_item[SCREEN_MAIN];
+    lp.cover_rows = list_get_nb_lines(list, SCREEN_MAIN);
+#endif
     static int last_start;
     list_covers_frame();
     list_covers_draw_soon(list);
@@ -4001,6 +4604,10 @@ static void lp_header_open(struct gui_synclist *list)
                                            lp.count > 0 ? lp.total : 0,
                                            seconds, lp.state.collage,
                                            lp_rows() - lp.header);
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    if (lp.header)
+        file_collage();
+#endif
     gui_synclist_set_block(list, lp.header, lp.header ? album_header_draw : NULL);
     list->callback_is_group = lp.header ? is_header_row : NULL;
     lp.name_shown = list->start_item[SCREEN_MAIN] >= lp.header;
@@ -4189,7 +4796,22 @@ int lp_view(const char *file, int *selection)
         if (lp.covers)
             timeout = list_covers_timeout(timeout);
         keyclick_set_callback(gui_synclist_keyclick_callback, &list);
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+        /* the covers of songs outside the library made as it rests, one a
+           wait */
+        if (lp.covers && lp.cover_todo > 0)
+            timeout = MIN(timeout, HZ / 10);
+#endif
         int action = get_action(CONTEXT_TREE | ALLOW_SOFTLOCK, timeout);
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+        static long cover_input;
+        if (action != ACTION_NONE)
+            cover_input = current_tick;
+        else if (lp.covers && lp.cover_todo > 0
+                 && TIME_AFTER(current_tick, cover_input + HZ / 5)
+                 && covers_work())
+            redraw = true;
+#endif
         if (lp.covers && action != ACTION_NONE)
             list_covers_input();
         if (lp.covers && list_covers_poll())

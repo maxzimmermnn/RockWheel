@@ -50,6 +50,16 @@ int album_header_open_playlist(struct gui_synclist *list, const char *name,
                                const int32_t *collage, int rows_after);
 /* gui_synclist's block: the header with its top at y of the list's viewport */
 void album_header_draw(struct screen *display, int y, void *data);
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+/* A square cover of src_side pixels a side scaled to fill w by h, its
+   middle kept, as the collages' cells take covers; averaged as it shrinks */
+void album_header_cover_fill(const fb_data *src, int src_side, fb_data *dst,
+                             int w, int h);
+/* The playlist's header just opened: its collage of these n covers instead,
+   square ones of src_side pixels a side, of songs the database hasn't */
+void album_header_file_collage(const fb_data *const *covers, int n,
+                               int src_side);
+#endif
 /* Its cover is still being read, the note in its place meanwhile; and it
    came, read or found to be none, to be drawn again: true once */
 bool album_header_cover_reading(void);

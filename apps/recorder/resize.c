@@ -592,7 +592,8 @@ static inline bool scale_v_linear(struct rowset *rset,
 }
 #endif /* HAVE_UPSCALER */
 
-#if defined(HAVE_LCD_COLOR) && (defined(HAVE_JPEG) || defined(PLUGIN))
+#if defined(HAVE_LCD_COLOR) && (defined(HAVE_JPEG) || defined(PLUGIN) \
+    || defined(HAVE_RW_PLAYLIST_FILE_COVERS))
 static void output_row_32_native_fromyuv(uint32_t row, void * row_in,
                                struct scaler_context *ctx)
 {
@@ -751,7 +752,8 @@ unsigned int get_size_native(struct bitmap *bm)
 
 const struct custom_format format_native = {
     .output_row_8 = output_row_8_native,
-#if defined(HAVE_LCD_COLOR) && (defined(HAVE_JPEG) || defined(PLUGIN))
+#if defined(HAVE_LCD_COLOR) && (defined(HAVE_JPEG) || defined(PLUGIN) \
+    || defined(HAVE_RW_PLAYLIST_FILE_COVERS))
     .output_row_32 = {
         output_row_32_native,
         output_row_32_native_fromyuv
@@ -830,7 +832,8 @@ int resize_on_load(struct bitmap *bm, bool dither, struct dim *src,
     ctx.src = src;
     ctx.dither = dither;
 #if !defined(PLUGIN)
-#if defined(HAVE_LCD_COLOR) && defined(HAVE_JPEG)
+#if defined(HAVE_LCD_COLOR) && (defined(HAVE_JPEG) \
+    || defined(HAVE_RW_PLAYLIST_FILE_COVERS))
     ctx.output_row = format_index ? output_row_32_native_fromyuv
                                   : output_row_32_native;
 #else

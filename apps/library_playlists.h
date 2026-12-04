@@ -188,8 +188,15 @@ struct lp_row_shown {
     int album[LP_COLLAGE];  /* its collage's albums, by their numbers in the
                                table of years (album_years.h) */
     int albums;
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    bool file_covers;       /* album[] the slots of songs' outside the library */
+#endif
 };
 bool lp_rows_ready(void);
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+/* a row's tile of those, as list_covers_collage() makes the library's */
+int lp_rows_file_collage(const int *slots, int n, const fb_data **pixels);
+#endif
 bool lp_rows_find(uint64_t hash, struct lp_row_shown *row);
 /* Unsynced's playlists, at any depth; -1 without the table */
 int lp_rows_unsynced(void);
