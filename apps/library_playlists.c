@@ -1730,6 +1730,17 @@ static void rows_drop(uint64_t hash)
     rows_head.count--;
 }
 
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+static uint32_t tags_seconds(const char *file);
+/* its songs' length with those the database hasn't, which the index's
+   head leaves out, as its screen's header shows it */
+static void row_add_file_seconds(struct lp_row *r, const char *file)
+{
+    if (r->seconds != LP_HEADER_UNKNOWN)
+        r->seconds += tags_seconds(file);
+}
+#endif
+
 /* a row's values from an index's state: its collage's songs' albums by their
    numbers, as the lists' covers have them */
 static void row_set(struct lp_row *r, int count, const struct lp_state *state)
@@ -1878,7 +1889,13 @@ static void rows_put(const char *file, int count, const struct lp_state *state)
         rows_folders(file, 1);
     struct lp_row *r = rows_row(hash, true);
     if (r)
+    {
         row_set(r, count, state);
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+        if (state->unmatched > 0)
+            row_add_file_seconds(r, file);
+#endif
+    }
     rows_changed();
 }
 
@@ -2078,7 +2095,13 @@ static void row_made(struct lp_row *r, const char *path, int count,
     r->hash = itunesdb_path_hash(path);
     r->flags = flags;
     if (state && count >= 0)
+    {
         row_set(r, count, state);
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+        if (state->unmatched > 0)
+            row_add_file_seconds(r, path);
+#endif
+    }
     else
     {
         r->count = MAX(count, 0);
@@ -2709,12 +2732,13 @@ static struct {
    LP_DIR "/<hash>.tag", for the playlist's file as it is (tags_open()) */
 #define LP_FILE_SONG    0xfffffffeu
 #define LP_TAGS_MAGIC   0x504c5447 /* "PLTG" */
-#define LP_TAGS_VERSION 1
+#define LP_TAGS_VERSION 2
 
 struct lp_tags_head {
     uint32_t magic, version;
     uint32_t size, time;    /* of the playlist's file they are of */
     uint32_t count;
+    uint32_t seconds;       /* its songs' together, for the catalogue's row */
 };
 
 /* one song's, its texts after it, without their ends */
@@ -2780,7 +2804,13 @@ static void tags_write(void)
         .size = file_size(lp.file), .time = file_time(lp.file),
     };
     for (int i = 0; i < lp.count; i++)
-        head.count += is_file_song(i);
+    {
+        if (is_file_song(i))
+        {
+            head.count++;
+            head.seconds += file_song_seconds(i);
+        }
+    }
     mkdir(LP_DIR);
     struct fw w;
     bool ok = fw_open(&w, path, FW_CACHE, block, sizeof(block));
@@ -2800,6 +2830,28 @@ static void tags_write(void)
              && fw_put(&w, artist, tag.artist);
     }
     fw_close(&w, ok);
+}
+
+/* The length of a playlist's songs the database hasn't, as kept for its
+   file as it is; 0 if none are */
+static uint32_t tags_seconds(const char *file)
+{
+    char path[MAX_PATH];
+    index_path(itunesdb_path_hash(file), path, sizeof(path));
+    char *ext = strrchr(path, '.');
+    if (ext)
+        strmemccpy(ext, ".tag", sizeof(path) - (ext - path));
+    struct lp_tags_head head;
+    const int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return 0;
+    const bool ok = read(fd, &head, sizeof(head)) == sizeof(head)
+                    && head.magic == LP_TAGS_MAGIC
+                    && head.version == LP_TAGS_VERSION
+                    && head.size == (uint32_t)file_size(file)
+                    && head.time == (uint32_t)file_time(file);
+    close(fd);
+    return ok ? head.seconds : 0;
 }
 
 /* The kept tags as they're read, in the order of the songs' lines */
@@ -3063,6 +3115,8 @@ static int NO_INLINE load_merged(int n, size_t pool_size)
         health_note("playlists: tags of %d songs outside the library read in "
                     "%ld ms", fresh, (current_tick - start) * 1000 / HZ);
         tags_write();
+        /* its row's length with theirs now */
+        rows_put(lp.file, lp.state.lines - lp.state.unmatched, &lp.state);
     }
     return w;
 }
@@ -3857,14 +3911,15 @@ static bool lp_remove(int song)
     {
         /* the file's size changed: the tags kept for it written again, and
            the length of those shown counted again */
-        index_write_merged();
         lp.file_seconds = 0;
         for (int i = 0; i < lp.count; i++)
         {
             if (is_file_song(i))
                 lp.file_seconds += file_song_seconds(i);
         }
+        /* before the index, whose row takes their length from them */
         tags_write();
+        index_write_merged();
     }
     else
 #endif
