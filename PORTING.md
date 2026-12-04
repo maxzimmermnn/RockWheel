@@ -392,6 +392,9 @@ Rückweg:
   - Pop-ups (`ed70a11847`, `HAVE_RW_SPLASH_PLAQUE`): Classic und Modern zeigen Meldungen auf
     einer dunklen, abgerundeten Plakette statt im weißen Kasten.
     ![Plakette](docs/ipod6g-screenshots/25-splash-plaque.png)
+  - Installiert als `56909d4329` (2026-12-04, mit OK): `config.cfg` und `health.log` vorher
+    gesichert (`device-logs-2026-12-04/before-ee2990e8b2/`), Zip über `.rockbox` entpackt,
+    alle 750 Dateien per SHA-1 geprüft, ausgeworfen.
   - Hinweis: RockWheel entfernt beim Indizieren Zeilen aus Playlists, deren Datei fehlt
     (`clean_playlist()`), am Gerät betrifft das `Electronic.m3u8` (`/<HDD0>/…`) und
     `OnTheGo.m3u8` (Drake, „Feel No Ways“).
