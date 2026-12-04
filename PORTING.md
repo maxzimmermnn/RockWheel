@@ -7,7 +7,7 @@
 | 0 | Fork, Remotes, Branch, Doku | fertig |
 | 1 | Recon, Toolchain, Portierungsplan | fertig, Plan freigegeben |
 | 2 | Baseline-Builds | fertig: alle drei Builds laufen |
-| 3 | Port | fertig bis auf Write-Behind (Schritt 11, nach dem ersten Gerätetest) |
+| 3 | Port | fertig, Write-Behind (Schritt 11) inklusive |
 | 4 | Tests im Simulator, Review | fertig (Review-Fixes eingearbeitet, fstest 4096 bestanden) |
 | 5 | Gerät | läuft; alle Tests am Gerät bestanden (2026-12-04) |
 
@@ -377,7 +377,12 @@ Rückweg:
     gültig für Größe und Zeit der Playlist-Datei. Der Index selbst enthält weiter nur
     Datenbank-Songs. Der Lautsprecher folgt solchen Songs über ihren Pfad, auch von einem
     zum nächsten. Abspielen, Song-Menü und Entfernen getestet; die Dateiansicht bleibt der
-    Rückfall, wenn der Index nicht in Dateireihenfolge ist.
+    Rückfall, wenn der Index nicht in Dateireihenfolge ist. Auch die Zeile in Playlists
+    zählt ihre Länge mit, sobald der Cache existiert (`0da0c46746`, Gesamtlänge im Kopf der
+    `.tag`-Datei). Vor dem ersten Öffnen einer Playlist zeigt die Zeile nur die Länge der
+    Datenbank-Songs.
+  - Titel „Unsynced“ nach dem Zurückkehren aus einer Playlist behoben
+    (`catalog_opens_mine()` hielt ohne iTunes jede Playlist für eine aus Unsynced).
     ![Eigene Ansicht](docs/ipod6g-screenshots/27-playlist-tracks-in-own-view.png)
   - Lautstärke (`7f12fda7d8`): Die Festpunkte des Lautstärkebalkens alle 5 % waren die des
     WM8758 (Video, −90…0 dB), die Stufen dazwischen von der Kurve des CS42L55 (−60…+12 dB).
