@@ -450,6 +450,10 @@ Rückweg:
     Starts und nach USB übersprungen, ohne geladen zu werden. Die Playlist-Ansicht macht
     weiterhin, was dann noch fehlt. Im Simulator: erster Start macht alle Cover, Kachel vor
     dem ersten Öffnen da, zweiter Start ohne Arbeit.
+  - Installiert als `13ae7e482e` (2026-12-04, mit OK), Backup in
+    `device-logs-2026-12-04/before-0c0a03930e/`, 750 Dateien per SHA-1 geprüft. Messung der
+    Version davor (Cover beim Öffnen, Cache funktionierte): 197 Cover in 49,8 s, also etwa
+    250 ms pro Cover, das längste 3,3 s; 280 Songs Tags in 1,6 s.
     ![Cover](docs/ipod6g-screenshots/28-playlist-track-covers.png)
     ![Collagen](docs/ipod6g-screenshots/29-playlist-track-collages.png)
   - Hinweis: RockWheel entfernt beim Indizieren Zeilen aus Playlists, deren Datei fehlt
