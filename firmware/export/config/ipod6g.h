@@ -322,6 +322,10 @@
    computer carry them there */
 #define HAVE_RW_VORBIS_LYRICS
 
+/* Cover Flow's turned covers with their top edge smoothed, a pixel of each
+   column blended into the background (apps/plugins/pictureflow) */
+#define HAVE_RW_PF_EDGE_AA
+
 /* start with a logo on black, the way the stock firmware starts, instead of
    the Rockbox logo and version; where the Video has it, on the same screen */
 #define STOCK_BOOT_LOGO

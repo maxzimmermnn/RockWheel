@@ -4571,6 +4571,26 @@ static void render_column(const struct slide_cols *s, PFreal xs, pix_t *col,
         }
     }
     *up += (from - pixel) / STRIP_STEP;
+#ifdef HAVE_RW_PF_EDGE_AA
+    /* The top edge, smoothed: a turned slide's height changes from column to
+       column by less than a row, and its top went up in steps of a whole row.
+       The row above the last one drawn has as much of the slide's top row as
+       the slide reaches into it, (p + dy) / dy of it, over the background
+       (pf_back, black or white, which fade_color() and FADED_LIGHT() fade
+       to). Only where the slide ended, not the screen; a flat slide's top
+       falls on a row, its share 0. Taken as filled: what is behind the edge
+       of the nearer slide is the background. */
+    if (p < 0 && p + dy > 0 && plim == 0 && *up < LCD_HEIGHT/2)
+    {
+        const unsigned share = ((unsigned)(p + dy) << 8) / (unsigned)dy;
+        if (share > 0)
+        {
+            const unsigned a = (share * alpha) >> 8;
+            *pixel = light ? FADED_LIGHT(ptr[0], a) : fade_color(ptr[0], a);
+            (*up)++;
+        }
+    }
+#endif
 
     /* from the horizon down: the rest of the slide, then its reflection */
     p = (sh-s->offs) * PFREAL_ONE;
