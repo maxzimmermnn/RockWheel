@@ -238,6 +238,10 @@
 #ifndef USB_ALWAYS_APPLE_DISK_MODE
 #define USB_IPOD_IDENTITY
 
+/* RockWheel's USB, charging and Connect to Power screens, and the eject
+   they show (apps/gui/usb_screen.c, classic_power.c) */
+#define HAVE_RW_USB_SCREENS
+
 /* the part of a USB write taken at a time, and the blocks of one command
    written while the next comes in, as on the iPod Video */
 #define USB_WRITE_BUFFER_SIZE (1024*32)

@@ -279,7 +279,7 @@ bool usb_exclusive_storage(void);
 void usb_request_exclusive_storage(void);
 /* finish exclusive storage access if enabled and mount volumes */
 void usb_release_exclusive_storage(void);
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
 bool usb_storage_ejected(void);
 #endif
 

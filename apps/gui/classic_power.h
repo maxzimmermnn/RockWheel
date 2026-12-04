@@ -21,7 +21,7 @@
 #include "config.h"
 #include <stdbool.h>
 
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
 /* Classic's charging, USB and low-battery screens in the iPod classic's
    form (classic_power.c). The draws and redraws below draw into the whole
    screen's viewport, which the caller has set; the draws leave the display

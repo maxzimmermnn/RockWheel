@@ -311,6 +311,12 @@
    the pane, where a language has them (root_menu.c) */
 #define HAVE_RW_PANE_SHORT_NAMES
 
+/* RockWheel's USB screen ("Connected", "Eject before disconnecting.", then
+   "OK to Disconnect"), its charging and Connect to Power screens, without
+   Apple's USB identity: the host's eject read from mass storage
+   (usb_storage_ejected()) */
+#define HAVE_RW_USB_SCREENS
+
 /* a FLAC's LYRICS or UNSYNCEDLYRICS comment shown as embedded lyrics, as an
    MP3's USLT frame is (lib/rbcodec/metadata/vorbis.c): files copied from a
    computer carry them there */

@@ -371,7 +371,7 @@ static void send_and_read_next(void);
 static bool ejected[NUM_DRIVES];
 static bool locked[NUM_DRIVES];
 
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
 /* The host has ejected all it was shown, so it's OK to disconnect */
 bool usb_storage_ejected(void)
 {

@@ -29,7 +29,7 @@ extern void gui_usb_screen_run(bool early_usb, intptr_t seqnum);
 #endif
 
 #include "usb.h"
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
 /* Each glyph of the text as drawn (Arabic's joined forms, a fallback
    font's) read into the fonts' caches, while their files may be read; in
    cache-only mode (font_set_cache_only()) only looked up, each one not in

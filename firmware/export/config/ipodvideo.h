@@ -243,6 +243,10 @@
    an iPod and syncs it */
 #define USB_IPOD_IDENTITY
 
+/* RockWheel's USB, charging and Connect to Power screens, and the eject
+   they show (apps/gui/usb_screen.c, classic_power.c) */
+#define HAVE_RW_USB_SCREENS
+
 /* without that file, hand a computer over to Apple's disk mode instead */
 #define USB_APPLE_DISK_MODE
 

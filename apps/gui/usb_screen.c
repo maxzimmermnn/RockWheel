@@ -45,7 +45,7 @@
 #include "icons.h"
 #include "skin_engine/cover_palette.h"
 
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
 #include "power.h"
 #include "powermgmt.h"
 #include "itunesdb.h"
@@ -97,7 +97,7 @@ static void draw_usb_keypad_mode(struct viewport *title)
 }
 #endif /* USB_ENABLE_HID */
 
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
 static void ipod_usb_update(void);
 #endif
 
@@ -132,7 +132,7 @@ static void handle_usb_events(struct viewport *title)
             return;
         if (button == SYS_CHARGER_DISCONNECTED)
             reset_runtime();
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
         ipod_usb_update();
 #endif
 
@@ -149,7 +149,7 @@ static void handle_usb_events(struct viewport *title)
     }
 }
 
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
 /* The screen of a stock iPod in this mode. It's all drawn here and not by the
    theme, which has the screen split in two, and can't read its files by then. */
 static const char *ipod_usb_name = "iPod";
@@ -677,12 +677,12 @@ static void ipod_usb_update(void)
     }
     screen->set_viewport(last_vp);
 }
-#endif /* USB_IPOD_IDENTITY */
+#endif /* HAVE_RW_USB_SCREENS */
 
 static void usb_screen_fix_viewports(struct screen *screen,
         struct usb_screen_vps_t *usb_screen_vps)
 {
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
     /* The whole of the screen, without the theme */
     viewportmanager_theme_enable(screen->screen_type, false,
                                  &usb_screen_vps->parent);
@@ -776,12 +776,12 @@ static void usb_screen_fix_viewports(struct screen *screen,
         }
     }
 #endif
-#endif /* USB_IPOD_IDENTITY */
+#endif /* HAVE_RW_USB_SCREENS */
 }
 
 static void usb_screens_draw(struct usb_screen_vps_t *usb_screen_vps_ar)
 {
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
     ipod_usb_draw(&screens[SCREEN_MAIN], &usb_screen_vps_ar[SCREEN_MAIN].parent);
 #else
     struct viewport *last_vp;
@@ -805,7 +805,7 @@ static void usb_screens_draw(struct usb_screen_vps_t *usb_screen_vps_ar)
         screen->bmp(logos[i], 0, 0);
         screen->set_viewport(last_vp);
     }
-#endif /* USB_IPOD_IDENTITY */
+#endif /* HAVE_RW_USB_SCREENS */
 #ifdef USB_ENABLE_HID
     if (global_settings.usb_hid)
         draw_usb_keypad_mode(&usb_screen_vps_ar[SCREEN_MAIN].title);

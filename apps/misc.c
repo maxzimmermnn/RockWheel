@@ -602,7 +602,7 @@ static bool clean_shutdown(enum shutdown_type sd_type,
         else
         {
             msg_id = LANG_WARNING_BATTERY_EMPTY;
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
             /* Classic's: the iPod classic's Connect to Power, its words
                spoken too */
             if (classic_power_empty_screen())

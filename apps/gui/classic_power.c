@@ -36,7 +36,7 @@
 
 #include "config.h"
 
-#ifdef USB_IPOD_IDENTITY
+#ifdef HAVE_RW_USB_SCREENS
 #include <stdbool.h>
 #include <limits.h>
 #include "system.h"
@@ -750,4 +750,4 @@ bool classic_power_empty_screen(void)
     return true;
 }
 
-#endif /* USB_IPOD_IDENTITY */
+#endif /* HAVE_RW_USB_SCREENS */
