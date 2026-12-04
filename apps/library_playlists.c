@@ -80,7 +80,12 @@
 /* 4: with what its header shows; 5: a compilation one album in its collage,
    and its header not made marked so; 6: relative lines from the root too,
    a Mac's "._" lines not counted. An older one is made again */
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+/* 7: its row counts the songs the database hasn't as well (row_set()) */
+#define LP_VERSION 7
+#else
 #define LP_VERSION 6
+#endif
 
 struct lp_head {
     uint32_t magic, version;
@@ -728,6 +733,9 @@ void lp_index_appended(const char *file, long old_size)
     }
     struct lp_state now = {
         .seconds = head.seconds, .collage_seen = head.collage_seen,
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+        .unmatched = head.unmatched,
+#endif
     };
     memcpy(now.collage, head.collage, sizeof(now.collage));
     rows_put(file, head.count, &now);
@@ -1722,6 +1730,11 @@ static void rows_drop(uint64_t hash)
    numbers, as the lists' covers have them */
 static void row_set(struct lp_row *r, int count, const struct lp_state *state)
 {
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    /* all it plays: the songs the database hasn't too, as its screen then
+       shows them (lp_view()) */
+    count += state->unmatched;
+#endif
     r->count = MAX(count, 0);
     r->seconds = state->seconds;
     r->flags &= ~LP_ROW_UNKNOWN;
@@ -3512,6 +3525,18 @@ int lp_view(const char *file, int *selection)
             menu_set_wide(false);
         return PLAYLIST_VIEWER_CANCEL;
     }
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    /* with songs the database hasn't, as from a folder with a
+       database.ignore: this screen shows only the database's, so the
+       caller shows the file's lines instead (playlist_viewer_ex()), all of
+       them, as they play. Not On-The-Go, whose rows are its own */
+    if (!lp.otg && lp.state.unmatched > 0)
+    {
+        if (!was_wide)
+            menu_set_wide(false);
+        return LP_VIEW_FILE;
+    }
+#endif
 
     /* its name, without .m3u8 */
     char *title = lp.title_buf;
@@ -3778,5 +3803,9 @@ int lp_view_playing_from(const char *file)
        nothing */
     if (lp.unloaded)
         return playlist_viewer_ex(NULL, NULL);
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (ret == LP_VIEW_FILE)
+        return playlist_viewer_ex(file, NULL);
+#endif
     return ret;
 }

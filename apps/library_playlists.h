@@ -161,6 +161,11 @@ void lp_index_moved(const char *from, const char *to);
    playing of it, or of one in it, as of it still */
 void lp_source_moved(const char *from, const char *to);
 /* its screen: a playlist viewer's result */
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+/* lp_view()'s answer for a playlist with songs the database hasn't: shown
+   by its file's lines instead */
+#define LP_VIEW_FILE (-2)
+#endif
 int lp_view(const char *file, int *selection);
 /* the same, opened again as it was left for Now Playing or the main menu: at
    the song playing if the music is from it */

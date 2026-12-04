@@ -322,6 +322,12 @@
    computer carry them there */
 #define HAVE_RW_VORBIS_LYRICS
 
+/* a playlist with songs outside the library, as those in /Playlist-Tracks
+   with its database.ignore, shows its file's lines, all it plays, rather
+   than the library's songs alone; its row counts them all
+   (apps/library_playlists.c) */
+#define HAVE_RW_PLAYLIST_FILE_VIEW
+
 /* messages on a dark, rounded plaque in the themes that draw them in a
    framed box, Classic and Modern, as Neo and Dieter have (apps/gui/ui_theme.c) */
 #define HAVE_RW_SPLASH_PLAQUE

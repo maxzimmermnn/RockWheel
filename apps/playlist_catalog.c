@@ -212,8 +212,18 @@ void catalog_playlist_moved(const char *from, const char *to)
 static int view_playlist_as(char *file, int *selection, bool back)
 {
 #ifdef HAVE_TAGCACHE
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (lp_viewable(file))
+    {
+        const int ret = back ? lp_view_back(file, selection)
+                             : lp_view(file, selection);
+        if (ret != LP_VIEW_FILE)
+            return ret;
+    }
+#else
     if (lp_viewable(file))
         return back ? lp_view_back(file, selection) : lp_view(file, selection);
+#endif
 #else
     (void)back;
 #endif
