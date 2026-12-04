@@ -1,3 +1,72 @@
+# RockWheel for the iPod classic
+
+This fork ports [RockWheel](https://github.com/ssarkisy/RockWheel) to the iPod classic (Rockbox target `ipod6g`, Samsung S5L8702). RockWheel itself is built for the iPod Video and iPod Photo. The port lives on the [`ipod6g`](https://github.com/maxzimmermnn/RockWheel/tree/ipod6g) branch. It runs on an iPod classic 7G with a 512 GB iFlash card and about 4,000 songs, and every change was tested in the `ipod6g` simulator first.
+
+This is an unofficial port. The RockWheel app and `install.sh` don't know the classic: don't use them on one. See [Install on an iPod classic](#install-on-an-ipod-classic).
+
+<img src="docs/ipod6g-screenshots/02-main-menu.png" width="320" alt="The main menu on the iPod classic"> <img src="docs/ipod6g-screenshots/04-cover-flow.png" width="320" alt="Cover Flow on the iPod classic">
+
+<img src="docs/ipod6g-screenshots/08-now-playing.png" width="320" alt="Now Playing"> <img src="docs/ipod6g-screenshots/27-playlist-tracks-in-own-view.png" width="320" alt="A playlist with songs from inside and outside the library, the speaker on the one playing">
+
+### What works on the classic
+
+- **Cover Flow** with kinetic scrolling, from embedded artwork or cover files in the album folder. On the classic it is timed by the S5L8702's 1 MHz timer, and the top and bottom edges of tilted covers are smoothed.
+- **The whole RockWheel interface**: menus, themes (Classic, Modern, Neo, Dieter, dark variants), fonts, icons, album headers, Now Playing with colors taken from the cover, Night Shift, the USB screen.
+- **Synced lyrics** from `.lrc` files, MP3 tags and, new on the classic, FLAC `LYRICS`/`UNSYNCEDLYRICS` tags.
+- **EQ presets**, the RAM database, precomputed covers and colors during the library update, and journaled library updates. The library holds up to 65,000 songs.
+- **USB write-behind**: copying to the iPod is about 24% faster (9.1 instead of 7.4 MB/s, measured with 1.3 GB in 2,022 files, every file checked by SHA-1 afterwards).
+
+### How it differs from RockWheel on the Video
+
+- **No Finder or iTunes sync.** Music is copied onto the disk as files (FLAC with ReplayGain tags, for example), and RockWheel builds its library from their tags. iTunesDB, ArtworkDB, Play Counts, SysInfoExtended and the Apple USB identity are switched off. The first library is built by itself at boot and after USB, without "Initialize Now". **Sound Check** reads the ReplayGain tags (lowering only, as RockWheel does).
+- **Playlists** are the `.m3u8` files in `/Playlists`, all at the top level: there is no "Unsynced" folder. A playlist can name songs outside the library, such as those in a folder with a `database.ignore`. They show up in the playlist's own view in file order, with title and artist from their tags. The tags are read once per playlist and cached beside its index.
+- **Cover Flow keeps playing** when opened. The default of *Pause in Cover Flow* is off; the setting stays.
+- **Pop-ups** such as "Loading" sit on a dark, rounded plaque in Classic and Modern.
+- **Volume** has its own step table for the classic's CS42L55 codec. The Video's table made the volume drop by up to 18 dB at every 5% mark.
+- **Disks with 4 KB sectors**, as the iFlash adapters report them, are supported. The covers cache is aligned to them, and the file-system crash test (`tools/fstest`) passes with 4096-byte sectors.
+- **Not ported**: Ask/Charge on USB and the charging screen, Idle Sleep, the hang catcher and other parts that depend on PortalPlayer hardware or on the Apple USB identity. The About screen shows "iPod" without a serial number or model. All of Rockbox's plugins are included.
+
+Everything specific to the classic sits behind `HAVE_RW_...` feature macros in [`firmware/export/config/ipod6g.h`](firmware/export/config/ipod6g.h). The `ipodvideo` build stays byte-identical to upstream's, apart from version strings; this was checked after every change.
+
+### Build
+
+You need the Rockbox ARM toolchain (`tools/rockboxdev.sh --target=a --prefix=$HOME/rockbox-toolchain`; on macOS with gnu-sed, coreutils, texinfo, automake and make from Homebrew).
+
+```sh
+export PATH="$HOME/rockbox-toolchain/bin:$PATH"
+mkdir build-ipod6g && cd build-ipod6g
+../tools/configure --target=ipod6g --type=n
+make -j10 && make zip                # rockbox.zip, only .rockbox/
+
+# Simulator (SDL2)
+mkdir build-sim-ipod6g && cd build-sim-ipod6g
+../tools/configure --target=ipod6g --type=s
+make -j10 && make fullinstall && ./rockboxui
+```
+
+### Install on an iPod classic
+
+The iPod needs the regular Rockbox bootloader for the iPod classic already installed. This fork doesn't build or change a bootloader: it only replaces the `.rockbox` folder.
+
+1. Connect the iPod. In Rockbox it appears as a USB disk; otherwise hold Menu and Select until it restarts, then Select and Play for Disk Mode.
+2. Copy the iPod's `.rockbox` folder to your computer as a backup.
+3. Delete `.rockbox` on the iPod and unzip `rockbox.zip` into the root of the iPod's disk. Your music and playlists stay where they are. On a Mac, delete the `._*` files macOS adds.
+4. Eject and unplug. On the first start, choose a language; "Updating Library" then reads your songs, covers and colors (about 3.5 minutes for 4,000 songs on an iFlash).
+
+To go back, copy your backup over `.rockbox`, or start with the Hold switch on to boot Apple's firmware.
+
+### Known limits
+
+- Paths longer than 260 bytes aren't added to the library (Rockbox's `MAX_PATH`), and one such path makes the quick library check after USB fall back to a full scan.
+- PNG and progressive JPEG covers can't be shown by the iPod itself. A baseline `cover.jpg` in the album folder is used instead.
+- Emoji in titles show as boxes.
+
+The full port log, with decisions, test results and device measurements, is in [PORTING.md](PORTING.md) (in German). All credit for RockWheel goes to its author and the projects listed under [Credits and license](#credits-and-license).
+
+---
+
+*The rest of this README is upstream's and describes RockWheel on the iPod Video and iPod Photo. Its download links and installer are for those models only.*
+
 ![RockWheel 2.2 for iPod Video and iPod Photo](docs/images/banner-2.2.png)
 
 <a href="https://github.com/sponsors/ssarkisy"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sponsor-dark.svg"><img src="docs/images/sponsor-light.svg" alt="Sponsor" width="104" height="32"></picture></a> <a href="https://buymeacoffee.com/sarkisian"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/coffee-dark.svg"><img src="docs/images/coffee-light.svg" alt="Buy me a coffee" width="158" height="32"></picture></a>
