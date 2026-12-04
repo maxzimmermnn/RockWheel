@@ -291,4 +291,7 @@
    as lcd-video.c does: the list's shadow over the menu pane, and the menus'
    slides drawn whole before they show */
 #define HAVE_RW_LCD_HOOKS
+/* Night Shift, Display's and Night Mode's: the pixels warmed on their way to
+   the display (lcd_set_tint(), lcd-s5l8702.c); not the video's YUV blits */
+#define HAVE_LCD_TINT
 #endif

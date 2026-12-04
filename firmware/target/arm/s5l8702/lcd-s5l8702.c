@@ -405,6 +405,25 @@ static void displaylcd_wait_dma(void)
         yield();
 }
 
+#ifdef HAVE_LCD_TINT
+/* count pixels from src to dst warmed by tint (lcd_set_tint()), as
+   lcd_tint_pixel() warms one: green and blue scaled, red as it is */
+static void copy_tinted(uint16_t *dst, const fb_data *src, int count,
+                        unsigned int tint) ICODE_ATTR;
+static void copy_tinted(uint16_t *dst, const fb_data *src, int count,
+                        unsigned int tint)
+{
+    const unsigned int green = (tint >> 8) & 0xff, blue = tint & 0xff;
+    while (count-- > 0)
+    {
+        const unsigned int px = *src++;
+        *dst++ = (px & 0xf800)
+                 | ((((px >> 5) & 0x3f) * green >> 8) << 5)
+                 | ((px & 0x1f) * blue >> 8);
+    }
+}
+#endif
+
 #ifdef HAVE_RW_LCD_HOOKS
 /* lcd_awake()'s update, which goes through whatever is held: the display
    has nothing else to show (as lcd-video.c's first update as it wakes) */
@@ -422,6 +441,16 @@ void lcd_update_rect(int x, int y, int width, int height)
     lcd_update_filter_rect(x, y, width, height);
     if (!lcd_waking && lcd_update_held(&x, &y, &width, &height))
         return;
+#endif
+#ifdef HAVE_LCD_TINT
+    /* once after Night Shift changes, the whole screen at the new tint */
+    if (lcd_tint_whole && lcd_tint_take_whole())
+    {
+        x = y = 0;
+        width = LCD_WIDTH;
+        height = LCD_HEIGHT;
+    }
+    const unsigned int tint = lcd_tint; /* read once for the rectangle */
 #endif
 
     int pixels = width * height;
@@ -446,6 +475,15 @@ void lcd_update_rect(int x, int y, int width, int height)
         displaylcd_setup(x, y, width, height);
 
         /* Copy display bitmap to hardware */
+#ifdef HAVE_LCD_TINT
+        if (tint) {
+            do {
+                copy_tinted(out, p, width, tint);
+                p += LCD_WIDTH;
+                out += width;
+            } while (--height);
+        } else
+#endif
         if (LCD_WIDTH == width) {
             /* Write all lines at once */
             memcpy(out, p, pixels * 2);
