@@ -233,12 +233,14 @@ static long last_input;
 
 /* the reader's transfers give the CPU up at once (ata_dma_yield_always());
    the UI's before a frame keep it as they wait (ata_spin_waits()) */
-#if !defined(SIMULATOR) && defined(HAVE_ATA_DMA) && (CONFIG_STORAGE & STORAGE_ATA)
+#if !defined(SIMULATOR) && defined(HAVE_ATA_DMA) \
+    && defined(HAVE_RW_ATA_WAIT_CONTROL)
 #define READ_YIELDS 1
 #else
 #define READ_YIELDS 0
 #endif
-#if !defined(SIMULATOR) && (CONFIG_STORAGE & STORAGE_ATA) && defined(USEC_TIMER)
+#if !defined(SIMULATOR) && defined(HAVE_RW_ATA_WAIT_CONTROL) \
+    && defined(USEC_TIMER)
 #define READS_SPIN 1
 #else
 #define READS_SPIN 0

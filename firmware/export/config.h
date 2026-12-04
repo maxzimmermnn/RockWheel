@@ -925,6 +925,13 @@ Lyre prototype 1 */
 #define HAVE_STORAGE_FLUSH
 #endif
 
+/* The generic ATA driver (drivers/ata.c) lets a thread's disk waits spin
+ * (ata_spin_waits()) and its DMA transfers yield (ata_dma_yield_always()).
+ * The iPod 6G has a driver of its own without them (see firmware/SOURCES). */
+#if (CONFIG_STORAGE & STORAGE_ATA) && !defined(IPOD_6G)
+#define HAVE_RW_ATA_WAIT_CONTROL
+#endif
+
 #if (CONFIG_STORAGE & (CONFIG_STORAGE - 1)) != 0
 /* Multiple storage drivers */
 #define CONFIG_STORAGE_MULTI
