@@ -8,7 +8,7 @@
 | 1 | Recon, Toolchain, Portierungsplan | fertig, Plan freigegeben |
 | 2 | Baseline-Builds | fertig: alle drei Builds laufen |
 | 3 | Port | fertig bis auf Write-Behind (Schritt 11, nach dem ersten Gerätetest) |
-| 4 | Tests im Simulator, Review | läuft |
+| 4 | Tests im Simulator, Review | Simulator fertig, Review läuft |
 | 5 | Gerät | offen |
 
 Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
@@ -61,6 +61,14 @@ steht unter "Testergebnisse".
   - `HAVE_RW_PANE_SHORT_NAMES` (Video, Classic): kurze Menünamen neben der Pane, in allen
     47 Sprachdateien um `ipod6g` ergänzt.
   - Plugins: `ipod6g` bekommt alle Rockbox-Plugins (keine Kürzung in `buildzip.pl`).
+- Fixes aus Phase 4 (Simulator):
+  - Erste Bibliothek ohne Finder (`HAVE_RW_NO_ITUNES`, `tagcache.c`): Ohne iTunesDB baute
+    RockWheel die Datenbank nur über "Initialize Now". Jetzt startet ohne Datenbank der
+    Import wie nach einem Sync, beim Booten und nach USB, unter "Updating Library" samt
+    Covern.
+  - Eingebettete FLAC-Lyrics (`HAVE_RW_VORBIS_LYRICS`, `vorbis.c`): Vorbis-Kommentare
+    `LYRICS`/`UNSYNCEDLYRICS` werden wie ein ID3-USLT-Frame gelesen, synchronisiert bei
+    LRC-Zeitstempeln. Nur FLAC, nur `ipod6g`.
 - Bewusst unverändert auf `ipod6g`: About-Screen zeigt "iPod" ohne Seriennummer/Modell
   (die kamen beim Video aus der Apple-USB-Identität); Akku-Einstellung ist die normale
   Rockbox-Einstellung (Standard 550 mAh); RAM fest 64 MB; Health-Log ohne ATA-Zähler.
@@ -129,7 +137,7 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
 |---|---|---|
 | Cover Flow, kinetisches Scrollen, Listen, Album-Header, Now-Playing-Farben | portieren | gleicher Code, Schritte 1, 2, 6 |
 | Theme, Fonts, Icons, Menüs, Boot-Logo | portieren | Schritte 2, 7 |
-| Lyrics, EQ-Presets, RAM-DB, Journal, vorberechnete Cover | portieren | ohne Guard, testen |
+| Lyrics, EQ-Presets, RAM-DB, Journal, vorberechnete Cover | portiert | im Simulator getestet; FLAC-`LYRICS` neu |
 | Sound Check | über ReplayGain-Tags | nur Absenkung |
 | Night Shift, Write-Behind | portieren, späte Commits | Schritte 2, 11 |
 | iTunesDB, ArtworkDB, Play Counts, SysInfoExtended, Apple-USB-Identität, Synced Covers | deaktiviert | kein Finder/iTunes-Sync |
@@ -193,3 +201,42 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
   - `ipod6g`: baut ohne Warnung aus RockWheel-Code; `make zip` 56 MB. Enthält jede Datei
     des Video-Zips (Themes, Fonts, Icons, WPS, Backdrops) plus 238 Plugin-Dateien.
   - Nicht auf Hardware geprüft: LCD-Hooks, Night Shift, Timer, alles Weitere.
+- Phase 4, Simulator (2026-12-04), Testbibliothek mit 32 Alben/120 Titeln (FLAC 16/44,
+  24/96, MP3), Sonderzeichen, Compilation, PNG-/progressive Cover, Lyrics-Fälle,
+  `/Playlist-Tracks` mit `database.ignore`, veraltete Fake-iTunesDB:
+  - Erster Start: "Updating Library" läuft von selbst (nach dem Fix oben), 120 Titel.
+    Meldung "Covers in an unsupported format: 5" passt zu den 5 PNG-/progressiven Covern.
+  - `/Playlist-Tracks` bleibt draußen (120, nicht 124 Titel); die Fake-iTunesDB wird
+    ignoriert.
+  - Cover Flow, Albenliste mit Covern, Album-Header, Now Playing, Vollbild-Cover: wie beim
+    Video. Platzhalter "PNG/Progressive JPEG not supported" erscheint für diese Cover.
+  - Cover Colours (Text and Stars, Fill): Farben aus dem Cover.
+  - Lyrics synchronisiert aus `.lrc`, `/Lyrics/<Artist> - <Titel>.lrc`, MP3-USLT und (neu)
+    FLAC-`LYRICS`.
+  - EQ: General Presets und eigene Presets wählbar.
+  - `.m3u8` in `/Playlists`: Die Liste zeigt nur Titel aus der Datenbank (4 von 6), spielt
+    aber alle 6, auch die aus `/Playlist-Tracks` (Tags aus der Datei). Das ist
+    RockWheel-Verhalten, keine Port-Folge.
+  - USB: Der Classic zeigt den Rockbox-USB-Bildschirm (RockWheels eigener hängt an
+    `USB_IPOD_IDENTITY`). Nach dem Trennen läuft die Bibliotheksprüfung.
+  - About: Werte für "Other"/"Free" kommen im Simulator vom Mac-Datenträger.
+  - Schnelles Drehen in Cover Flow: Im Simulator springt das Rad sofort ans Ende; das
+    kinetische Gefühl lässt sich nur am Gerät beurteilen.
+  - Emoji in Titeln wird als Kästchen gezeigt (Font ohne Emoji, wie beim Video).
+  - `ipodvideo` nach beiden Fixes weiterhin byte-identisch mit der Baseline.
+
+### Screenshots (Simulator `ipod6g`)
+
+| | |
+|---|---|
+| ![Updating Library](docs/ipod6g-screenshots/01-updating-library.png) | ![Hauptmenü](docs/ipod6g-screenshots/02-main-menu.png) |
+| ![Music](docs/ipod6g-screenshots/03-music-menu.png) | ![Cover Flow](docs/ipod6g-screenshots/04-cover-flow.png) |
+| ![Cover Flow nach schnellem Drehen](docs/ipod6g-screenshots/05-cover-flow-after-fast-spin.png) | ![Alben](docs/ipod6g-screenshots/06-albums.png) |
+| ![Album](docs/ipod6g-screenshots/07-album-view.png) | ![Now Playing](docs/ipod6g-screenshots/08-now-playing.png) |
+| ![Cover Colours Text](docs/ipod6g-screenshots/09-now-playing-cover-colours-text.png) | ![Cover Colours Fill dunkel](docs/ipod6g-screenshots/10-now-playing-cover-colours-fill-dark.png) |
+| ![Cover Colours Fill](docs/ipod6g-screenshots/11-now-playing-cover-colours-fill.png) | ![Lyrics .lrc](docs/ipod6g-screenshots/12-synced-lyrics.png) |
+| ![Lyrics FLAC-Tag](docs/ipod6g-screenshots/12b-synced-lyrics-flac-tag.png) | ![EQ](docs/ipod6g-screenshots/13-eq-presets.png) |
+| ![Settings](docs/ipod6g-screenshots/14-settings.png) | ![Display](docs/ipod6g-screenshots/15-settings-display.png) |
+| ![Appearance](docs/ipod6g-screenshots/16-settings-appearance.png) | ![Extras](docs/ipod6g-screenshots/17-extras.png) |
+| ![Playlist](docs/ipod6g-screenshots/18-playlist-m3u8.png) | ![Titel aus ignoriertem Ordner](docs/ipod6g-screenshots/19-now-playing-ignored-folder-track.png) |
+| ![About](docs/ipod6g-screenshots/20-about.png) | ![USB](docs/ipod6g-screenshots/21-usb.png) |
