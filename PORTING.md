@@ -7,8 +7,8 @@
 | 0 | Fork, Remotes, Branch, Doku | fertig |
 | 1 | Recon, Toolchain, Portierungsplan | fertig, Plan freigegeben |
 | 2 | Baseline-Builds | fertig: alle drei Builds laufen |
-| 3 | Port | läuft |
-| 4 | Tests im Simulator, Review | offen |
+| 3 | Port | fertig bis auf Write-Behind (Schritt 11, nach dem ersten Gerätetest) |
+| 4 | Tests im Simulator, Review | läuft |
 | 5 | Gerät | offen |
 
 Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
@@ -44,6 +44,26 @@ steht unter "Testergebnisse".
     (fehlte für `button_dark_wheel()`).
   - `iap2/library.c`: Report nur beim ARC-Controller (PortalPlayer) über die ungecachte
     Sicht schreiben; der DesignWare-Treiber des Classic pflegt den Cache selbst.
+- Port in Phase 3 (jeweils eigener Commit; `ipodvideo` danach byte-identisch, siehe
+  Testergebnisse):
+  - LCD-Hooks (`HAVE_RW_LCD_HOOKS`, nur `ipod6g`-Firmware): `lcd-s5l8702.c` ruft Filter
+    und Hold wie `lcd-video.c`; das Update beim Aufwachen geht an jedem Hold vorbei.
+  - Night Shift (`HAVE_LCD_TINT`) im Classic-LCD-Treiber, beim Kopieren in den DMA-Puffer.
+  - `WHEEL_ACCEL_START 360` wie beim Video.
+  - `HAVE_RW_NO_ITUNES`: keine iTunesDB, Play Counts oder ArtworkDB werden gelesen, auch
+    keine alte auf der Platte. Sound Check nimmt die ReplayGain-Tags (nur Absenkung).
+  - `HAVE_RW_LARGE_LIBRARY` (Video, Photo, Classic): Bibliotheksräume bis 65000 Titel,
+    Max Playlist Size 32000/65000.
+  - Listen-Cover-Slots auf `MAX_VARIABLE_LOG_SECTOR` (4096) ausgerichtet, damit
+    `file_map()` auf Volumes mit 2- oder 4-KB-Sektoren funktioniert.
+  - Cover Flow nutzt auf dem S5L8702 den 1-MHz-Timer (`TECNT`) statt des 10-ms-Ticks.
+  - Boot-Logo auf Schwarz (`STOCK_BOOT_LOGO`), 4 zusätzliche Thread-Slots.
+  - `HAVE_RW_PANE_SHORT_NAMES` (Video, Classic): kurze Menünamen neben der Pane, in allen
+    47 Sprachdateien um `ipod6g` ergänzt.
+  - Plugins: `ipod6g` bekommt alle Rockbox-Plugins (keine Kürzung in `buildzip.pl`).
+- Bewusst unverändert auf `ipod6g`: About-Screen zeigt "iPod" ohne Seriennummer/Modell
+  (die kamen beim Video aus der Apple-USB-Identität); Akku-Einstellung ist die normale
+  Rockbox-Einstellung (Standard 550 mAh); RAM fest 64 MB; Health-Log ohne ATA-Zähler.
 
 ## Recon-Ergebnisse
 
@@ -167,3 +187,9 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
   - Testsuite: 14 von 18 Zielen grün, darunter `check-codecs` (17 Fixtures, auch FLAC),
     `check-wheel` (3,1 Mio. Prüfungen), `check-covers`, `check-noise`, `check-fw`,
     `check-iap2`. Zu den vier roten siehe "Bekannte Probleme".
+- Phase 3 (2026-12-04): nach jedem Schritt `ipod6g`, `ipodvideo` und Simulator gebaut.
+  - `ipodvideo`: alle Objekte, Plugins, Codecs und alle 48 `.lng` byte-identisch mit der
+    Baseline (außer Versionsstring und `__TIME__`).
+  - `ipod6g`: baut ohne Warnung aus RockWheel-Code; `make zip` 56 MB. Enthält jede Datei
+    des Video-Zips (Themes, Fonts, Icons, WPS, Backdrops) plus 238 Plugin-Dateien.
+  - Nicht auf Hardware geprüft: LCD-Hooks, Night Shift, Timer, alles Weitere.
