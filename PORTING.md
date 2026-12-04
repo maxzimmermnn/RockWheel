@@ -337,3 +337,16 @@ Rückweg:
     Dateien in `/iPod_Control/Music`, USB, simuliertem Auswerfen): Cover Flow startete und
     beendete sich sofort. Vermutlich durch ein im laufenden Betrieb überschriebenes
     Plugin. Am Gerät beobachten.
+- `health.log` vom ersten Start (gesichert in `~/Documents/rockwheel-classic/device-logs-2026-12-04/`):
+  4075 Songs (Scan 34,3 s, Speichern 3,3 s), Cover 165 s (332 Bilder dekodiert, je ca.
+  200 ms, das längste 730 ms), FAT-Freizählung beim Start 3,0 s, Audio 121,6 GB in 6152
+  Dateien; Cover Flow längster Frame 25 ms; Puffer 58 MB, davon Audio 50 MB.
+- Zwei Dateien fehlen in der Bibliothek (4075 von 4077): Ihre Pfade sind 297 und 317 Byte
+  lang (Godspeed You! Black Emperor, "Lift Your Skinny Fists…"), Rockbox erlaubt 260
+  (`MAX_PATH`), auch Standard-Rockbox. Derselbe Pfad schaltet den Fingerprint der
+  Bibliotheksprüfung ab ("a path too long"): Nach jedem USB-Trennen läuft die volle
+  Prüfung statt des Überspringens. Lösung in Crate: Dateinamen so kürzen, dass der Pfad
+  unter 250 Byte UTF-8 bleibt.
+- Update auf `8e537b4897` (2026-12-04, mit OK): Zip-Dateien über `.rockbox` kopiert, ohne
+  zu löschen; Datenbank und Cover-Caches blieben, alle 750 Dateien per SHA-1 geprüft.
+
