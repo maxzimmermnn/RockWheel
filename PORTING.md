@@ -9,7 +9,7 @@
 | 2 | Baseline-Builds | fertig: alle drei Builds laufen |
 | 3 | Port | fertig bis auf Write-Behind (Schritt 11, nach dem ersten Gerätetest) |
 | 4 | Tests im Simulator, Review | fertig (Review-Fixes eingearbeitet, fstest 4096 bestanden) |
-| 5 | Gerät | installiert (2026-12-04), erster Start steht aus |
+| 5 | Gerät | läuft; alle Tests am Gerät bestanden (2026-12-04) |
 
 Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
 steht unter "Testergebnisse".
@@ -322,3 +322,18 @@ Rückweg:
   `rockbox.zip` (`d275eaa91b`, SHA-256 `338779399f8e…`) entpackt, alle 750 Dateien per
   SHA-1 gegen das Zip geprüft, von macOS angelegte `._*`-Dateien entfernt, ausgeworfen.
   Musik, `Playlist-Tracks`, `Playlists`, `.crate` unberührt.
+- Erster Gerätetest (Nutzer, 2026-12-04): "bis jetzt sieht alles gut aus, keiner der
+  Tests failed" (Checkliste aus Phase 5: Bibliothek, `Playlist-Tracks` ausgelassen, Cover
+  Flow, Now Playing, Lyrics, EQ, Night Shift, Hold/Wake, USB, Ausschalten).
+- Nachbesserungen auf Wunsch des Nutzers (2026-12-04):
+  - RockWheels USB-Bildschirm auf dem Classic (`HAVE_RW_USB_SCREENS`, getrennt von
+    `USB_IPOD_IDENTITY`): "Connected / Eject before disconnecting.", nach dem Auswerfen
+    "OK to Disconnect". Das Zurückholen der Platte nach dem Auswerfen samt Ladebildschirm
+    (`HAVE_USB_ASK`, Video) ist nicht portiert: Es greift in den USB-Treiber ein.
+  - Cover Flow: Oberkante geneigter Cover geglättet (`HAVE_RW_PF_EDGE_AA`), ein gemischtes
+    Pixel je Spalte; flache Cover unverändert. Vergleich:
+    ![Kante vorher/nachher](docs/ipod6g-screenshots/23-cover-flow-edge-aa-zoom.png)
+  - Einmal im Simulator beobachtet, nicht reproduzierbar (3 Versuche mit frischer simdisk,
+    Dateien in `/iPod_Control/Music`, USB, simuliertem Auswerfen): Cover Flow startete und
+    beendete sich sofort. Vermutlich durch ein im laufenden Betrieb überschriebenes
+    Plugin. Am Gerät beobachten.
