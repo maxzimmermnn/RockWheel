@@ -8,7 +8,7 @@
 | 1 | Recon, Toolchain, Portierungsplan | fertig, Plan freigegeben |
 | 2 | Baseline-Builds | fertig: alle drei Builds laufen |
 | 3 | Port | fertig bis auf Write-Behind (Schritt 11, nach dem ersten Gerätetest) |
-| 4 | Tests im Simulator, Review | Simulator fertig, Review läuft |
+| 4 | Tests im Simulator, Review | fertig (Review-Fixes eingearbeitet, fstest 4096 bestanden) |
 | 5 | Gerät | `rockbox.zip` gebaut, wartet auf den Gerätetest |
 
 Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
@@ -133,7 +133,7 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
 | 6 | Cover-Pfad: Listen-Cover-Slots auf 4 KB ausrichten, Mikrosekunden-Timer für Cover Flow | `list_covers.c`, `pictureflow.c` | mittel |
 | 7 | UI-Parität: Boot-Logo, Zusatz-Threads, ggf. kurze Menütexte | `ipod6g.h`, `root_menu.c`, `.lang` | niedrig |
 | 8 | Simulator-Tests mit Testbibliothek, Screenshots | `docs/ipod6g-screenshots/` | - |
-| 9 | Vor dem ersten Schreiben aufs Gerät: Sektorgröße der Karte lesen; bei 4096/2048 `tools/fstest` anpassen und bestehen lassen | `tools/fstest` | höchstes (Daten) |
+| 9 | Vor dem ersten Schreiben aufs Gerät: Sektorgröße der Karte lesen; bei 4096/2048 `tools/fstest` anpassen und bestehen lassen (erledigt: 4096, bestanden) | `tools/fstest` | höchstes (Daten) |
 | 10 | Gerätestart ohne Write-Behind (Phase 5) | - | - |
 | 11 | USB Write-Behind, eigener Commit, mit Prüfsummen-Test | `ipod6g.h` | hoch |
 
@@ -308,3 +308,14 @@ Rückweg:
 | ![Appearance](docs/ipod6g-screenshots/16-settings-appearance.png) | ![Extras](docs/ipod6g-screenshots/17-extras.png) |
 | ![Playlist](docs/ipod6g-screenshots/18-playlist-m3u8.png) | ![Titel aus ignoriertem Ordner](docs/ipod6g-screenshots/19-now-playing-ignored-folder-track.png) |
 | ![About](docs/ipod6g-screenshots/20-about.png) | ![USB](docs/ipod6g-screenshots/21-usb.png) |
+- Plan-Schritt 9, Crash-Test des Dateisystems (`tools/fstest`, 2026-12-04): Harness um
+  `GEOM=6g NATIVE=512|4096` und `FSTEST_BPB_SECTOR=4096` erweitert (alle Szenarien, jede
+  Unterbrechung nach jedem Schreibzugriff, 8 Layouts x 4 Cache-Reihenfolgen).
+  - Standardgeometrie nach dem Umbau: Ausgabe zeilengleich mit dem unveränderten Lauf.
+  - FAT-Sektoren 4096 auf nativ 512 (Faktor 8) und nativ 4096: in jedem Szenario dasselbe
+    Urteil wie bei 512 Byte. Abweichungen nur bei geometrieabhängigen Zahlen (FAT-Größe,
+    Clusternummer hinter der FAT); bei nativ 4096 fallen zwei "lost"-Hinweise weg.
+  - Bekannt und unverändert (auch upstream): `dupname` in playlist, rename, rename-over
+    (zwischen neuem Eintrag und Löschen des alten), Damage-Fall "one-mid, cut".
+  - Laufzeit je Geometrie ca. 11 Minuten.
+
