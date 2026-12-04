@@ -423,6 +423,13 @@ Rückweg:
     und 4 Covern in Kopf und Kachel, Kachel nach Neustart. `ipodvideo` byte-identisch.
   - Noch offen: Now Playing und das Menü-Cover zeigen für diese Songs weiter die
     Noten-Kachel (sie finden Cover über die Datenbank).
+  - Installiert als `7a85e5cfa1` (2026-12-04, mit OK), Ablauf wie zuvor, Backup in
+    `device-logs-2026-12-04/before-6b04826675/`, 750 Dateien per SHA-1 geprüft.
+  - Bildformate in `/Playlist-Tracks` am Gerät (erstes eingebettetes Bild, 1269 FLAC):
+    777 Baseline-JPEG, 277 progressives JPEG, 23 PNG, 190 ohne Bild, 2 sonstige. Rund ein
+    Viertel zeigt also „?“, sofern kein anderer Song des Albums ein Baseline-Cover hat.
+  - Tags lesen am Gerät (vorige Version, `health.log`): 133 Songs in 830 ms, 88 in 610 ms,
+    also etwa 6–7 ms pro Song.
     ![Cover](docs/ipod6g-screenshots/28-playlist-track-covers.png)
     ![Collagen](docs/ipod6g-screenshots/29-playlist-track-collages.png)
   - Hinweis: RockWheel entfernt beim Indizieren Zeilen aus Playlists, deren Datei fehlt
