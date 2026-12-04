@@ -5,14 +5,14 @@
 | Phase | Inhalt | Stand |
 |---|---|---|
 | 0 | Fork, Remotes, Branch, Doku | fertig |
-| 1 | Recon, Toolchain, Portierungsplan | fertig, **wartet auf OK** (Checkpoint) |
-| 2 | Baseline-Builds | offen |
-| 3 | Port | offen |
+| 1 | Recon, Toolchain, Portierungsplan | fertig, Plan freigegeben |
+| 2 | Baseline-Builds | fertig: alle drei Builds laufen |
+| 3 | Port | läuft |
 | 4 | Tests im Simulator, Review | offen |
 | 5 | Gerät | offen |
 
-Bisher wurde kein Code geändert und noch nichts von RockWheel gebaut. Alle Befunde unten
-stammen aus dem Lesen des Codes.
+Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
+steht unter "Testergebnisse".
 
 ## Umgebung
 
@@ -30,6 +30,20 @@ stammen aus dem Lesen des Codes.
 - Die Rockbox-Basis `f3ffe789ef` ist in der RockWheel-Historie enthalten; die komplette
   Rockbox-Historie wurde deshalb nicht zusätzlich geholt.
 - `CLAUDE.md` steht in der Upstream-`.gitignore` und wurde mit `git add -f` aufgenommen.
+- Antworten des Nutzers zum Plan (Checkpoint):
+  1. Crate (oder ein Mac-Skript) darf Baseline-`cover.jpg` für PNG-/progressive Cover
+     schreiben.
+  2. Alle Rockbox-Plugins (keine RockWheel-Kürzung auf `ipod6g`).
+  3. Frische `config.cfg` auf dem Gerät; die alte bleibt im Backup.
+  4. Sound Check bleibt wie in RockWheel (ReplayGain aus Tags, nur Absenkung).
+  5. Ein rein lesendes `diskutil info` ist erlaubt, sobald der iPod angeschlossen ist.
+- Build-Fixes in Phase 2:
+  - `list_covers.c`: ATA-Warte-Steuerung nur, wo `drivers/ata.c` gebaut wird
+    (`HAVE_RW_ATA_WAIT_CONTROL` in `config.h`).
+  - `ipod6g/button-target.h`: Masken für Wake Screen wie bei den anderen Click-Wheel-iPods
+    (fehlte für `button_dark_wheel()`).
+  - `iap2/library.c`: Report nur beim ARC-Controller (PortalPlayer) über die ungecachte
+    Sicht schreiben; der DesignWare-Treiber des Classic pflegt den Cache selbst.
 
 ## Recon-Ergebnisse
 
@@ -106,7 +120,7 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
 | Hang-Catcher, Panic Record, CPU-Zeit, ATA-Zähler | zurückgestellt | PortalPlayer-spezifisch |
 | DAC-Standby, PCF50605-Zubehör-Polling | deaktiviert | andere Hardware |
 
-## Offene Fragen an den Nutzer
+## Fragen an den Nutzer (beantwortet, siehe Entscheidungen)
 
 1. Darf Crate (oder ein Mac-Skript) ein Baseline-`cover.jpg` in Albumordner schreiben, deren
    Cover PNG oder progressiv ist? Empfehlung: ja.
@@ -131,8 +145,25 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
 
 ## Bekannte Probleme
 
-Noch keine aus Builds oder Tests; erwartete siehe Recon-Ergebnisse.
+- Upstream-Testsuite: `check-keys` und `check-itunesdb` (veraltete Stubs bzw.
+  Signaturen), `check-lines` (Referenz passt nicht mehr) und `check-disk` (braucht Commit
+  `1be9ae95b6`, der nicht in der Historie ist) scheitern schon unverändert auf
+  `upstream/main`. Nicht Teil des Ports.
+- Der `ipod6g`-Bootloader wird nicht gebaut und nicht angefasst; nur `.rockbox` wird
+  ersetzt.
 
 ## Testergebnisse
 
 - Toolchain-Smoke-Test (ARM926EJ-S und ARM7TDMI, Link gegen libgcc): bestanden.
+- Phase 2 (2026-12-04):
+  - `ipodvideo` unverändert: baut ohne Warnung, `make zip` 50 MB. Als Baseline in
+    `build-ipodvideo-base/` aufbewahrt.
+  - `ipod6g` unverändert: 3 Linkfehler (`ata_spin_waits`/`ata_dma_yield_always`,
+    `button_dark_wheel`, `UNCACHED_ADDR`), sonst alles kompiliert. Nach den Fixes: baut,
+    `rockbox.ipod` 1,6 MB, 0 Warnungen aus RockWheel-Code.
+  - Simulator `ipod6g`: baut ohne Änderungen.
+  - `ipodvideo` nach den Fixes: alle `.o`/`.rock`/`.codec` byte-identisch mit der Baseline,
+    außer Versionsstring (`version.o`, `panic.o`) und `__TIME__` in Quake.
+  - Testsuite: 14 von 18 Zielen grün, darunter `check-codecs` (17 Fixtures, auch FLAC),
+    `check-wheel` (3,1 Mio. Prüfungen), `check-covers`, `check-noise`, `check-fw`,
+    `check-iap2`. Zu den vier roten siehe "Bekannte Probleme".
