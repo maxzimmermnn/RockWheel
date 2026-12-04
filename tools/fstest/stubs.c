@@ -51,6 +51,13 @@ int rtc_write_datetime(const struct tm *tm)
     return 0;
 }
 
+#ifdef FSTEST_6G
+int disk_get_log_sector_size(void)
+{
+    return FSTEST_NATIVE_SECTOR;
+}
+#endif
+
 int storage_driver_type(int drive)
 {
     (void)drive;

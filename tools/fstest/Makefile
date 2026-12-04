@@ -16,8 +16,20 @@ FS_OBJ := $(addprefix $(O)/,$(addsuffix .o,$(FS)))
 
 MEMORYSIZE ?= 32
 
+# GEOM=6g: an iPod Classic's storage options (ipod6g.h: logical sectors of
+# up to 4096 bytes), its disk's own sectors NATIVE bytes (512 or 4096); the
+# image's boot sector then says 4096 (fatimg.py, FSTEST_BPB_SECTOR=4096)
+GEOM ?= video
+NATIVE ?= 512
+ifeq ($(GEOM),6g)
+GEOMFLAGS := -DFSTEST_6G -DFSTEST_NATIVE_SECTOR=$(NATIVE)
+else
+GEOMFLAGS := -DFSTEST_NATIVE_SECTOR=512
+endif
+
 CFLAGS := -std=gnu99 -g -O1 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 \
-          -DYEAR=2026 -DMONTH=11 -DDAY=09 -DMEMORYSIZE=$(MEMORYSIZE)
+          -DYEAR=2026 -DMONTH=11 -DDAY=09 -DMEMORYSIZE=$(MEMORYSIZE) \
+          $(GEOMFLAGS)
 # the firmware's own warnings are the firmware build's business
 FWFLAGS := -w
 RBFLAGS := -include $(HERE)stub/fstest_config.h -I$(HERE)stub \

@@ -13,7 +13,7 @@
 #endif
 #include "host.h"
 
-#define SECTOR 512
+#define SECTOR FSTEST_NATIVE_SECTOR /* the disk's own sectors */
 
 static int img_fd = -1;
 static uint64_t img_sectors;

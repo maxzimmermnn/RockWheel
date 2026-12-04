@@ -6,7 +6,9 @@ would, without trusting the file system that wrote it.
     python3 -I fatimg.py check <img>
     python3 -I fatimg.py damage <img> <kind> <file> <other file>
 
-The geometry is the owner's iPod's: 512-byte sectors, 32 KB clusters. The
+The geometry is the owner's iPod's: 512-byte sectors, 32 KB clusters; with
+FSTEST_BPB_SECTOR=4096, an iPod Classic's: 4096-byte sectors in the boot
+sector, 32 KB clusters (see the Makefile's GEOM). The
 free clusters are filled with STALE, so a directory cluster read before it
 was ever written shows as such rather than as an empty folder.
 
@@ -28,11 +30,15 @@ and, not errors (fsck mends them, and no file shares a cluster):
   fatcopy   the two FATs differ
   dotdot    a folder's '..' names another folder than its parent
 """
+import os
 import struct
 import sys
 
-SECTOR = 512
-SECPERCLUS = 64
+SECTOR = int(os.environ.get("FSTEST_BPB_SECTOR", "512"))
+SECPERCLUS = 32768 // SECTOR
+# a folder's sectors as the firmware writes them: a never written one is
+# found at this size, whatever the boot sector's sectors are
+DIRSEC = 512
 CLUSTER = SECTOR * SECPERCLUS
 RESERVED = 32
 STALE = 0xA5
@@ -152,15 +158,15 @@ def check(path):
         dots = []
         for c in clusters:
             data = img.cluster(c)
-            for s in range(SECPERCLUS):
-                sec = data[s * SECTOR:(s + 1) * SECTOR]
-                if sec == bytes([STALE]) * SECTOR:
+            for s in range(CLUSTER // DIRSEC):
+                sec = data[s * DIRSEC:(s + 1) * DIRSEC]
+                if sec == bytes([STALE]) * DIRSEC:
                     stale = stale or "%s: cluster %d sector %d" \
                         % (path or "/", c, s)
                     done = True
                 if done:
                     continue
-                for o in range(0, SECTOR, 32):
+                for o in range(0, DIRSEC, 32):
                     e = sec[o:o + 32]
                     if e[0] == 0:
                         done = True

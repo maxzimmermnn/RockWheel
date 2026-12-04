@@ -55,6 +55,18 @@
 #include "host.h"
 
 #define CLUSTER 32768
+/* the disk's own sectors, which fat.c and host.c count in, and those of the
+   image's boot sector (fatimg.py): 512 and 512, or on an iPod Classic's
+   storage (GEOM=6g) 4096 in the boot sector over 512 or 4096 */
+#define NSEC FSTEST_NATIVE_SECTOR
+#ifdef FSTEST_6G
+#define BPBSEC 4096
+#else
+#define BPBSEC 512
+#endif
+#define RSV (32 * BPBSEC / NSEC)    /* fatimg.py's reserved sectors */
+#define FAT_PER_SEC (NSEC / 4)      /* FAT entries in a disk sector */
+#define DIR_PER_SEC (NSEC / 32)     /* folder entries in a disk sector */
 
 #define CONFIGFILE ROCKBOX_DIR "/config.cfg"
 #define RESUMEFILE ROCKBOX_DIR "/.resume.cfg"
@@ -465,8 +477,8 @@ static bool entry_sectors(const char *path, unsigned long *first,
     if (open_stream_internal(path, FF_ANYTYPE, &stream, NULL) <= 0)
         return false;
     const struct fat_dirscan_info *e = &stream.infop->fatfile.e;
-    *first = (e->entry - e->entries + 1) / (512 / 32);
-    *last = e->entry / (512 / 32);
+    *first = (e->entry - e->entries + 1) / DIR_PER_SEC;
+    *last = e->entry / DIR_PER_SEC;
     close_stream_internal(&stream);
     return true;
 }
@@ -1027,16 +1039,16 @@ static void cache_drop(void)
 static uint64_t entry_sector(long c, unsigned long i)
 {
     uint64_t start, data;
-    uint32_t fat[512 / 4];
+    uint32_t fat[FAT_PER_SEC];
     fat_get_offsets(IF_MV(0,) &start, &data);
     for (unsigned long n = i / (CLUSTER / 32); n; n--)
     {
-        if (host_read(32 + c / 128, 1, fat) < 0)
+        if (host_read(RSV + c / FAT_PER_SEC, 1, fat) < 0)
             fail("FAT");
-        c = fat[c % 128] & 0x0fffffff;
+        c = fat[c % FAT_PER_SEC] & 0x0fffffff;
     }
-    return data / 512 + (uint64_t)(c - 2) * (CLUSTER / 512)
-           + i % (CLUSTER / 32) / 16;
+    return data / NSEC + (uint64_t)(c - 2) * (CLUSTER / NSEC)
+           + i % (CLUSTER / 32) / DIR_PER_SEC;
 }
 
 /* entries from..to of folder dir all zeros on the disk, as the clearing of
@@ -1044,7 +1056,7 @@ static uint64_t entry_sector(long c, unsigned long i)
 static void zero_entries(const char *dir, unsigned long from,
                          unsigned long to)
 {
-    uint8_t sec[512];
+    uint8_t sec[NSEC];
     long c = first_cluster(dir);
     cache_drop();
     for (unsigned long i = from; i <= to; i++)
@@ -1052,7 +1064,7 @@ static void zero_entries(const char *dir, unsigned long from,
         uint64_t s = entry_sector(c, i);
         if (host_read(s, 1, sec) < 0)
             fail("read");
-        memset(sec + i % 16 * 32, 0, 32);
+        memset(sec + i % DIR_PER_SEC * 32, 0, 32);
         if (host_write(s, 1, sec) < 0)
             fail("write");
     }
@@ -1192,7 +1204,8 @@ static void stray_cut_setup(void)
     put_file(HIDDEN_CUT, 20000, 41, 4096);
     entry_run(HIDDEN_CUT, &first, &last);
     zero_entries(ROCKBOX_DIR, first,
-                 last / 16 * 16 > first ? last / 16 * 16 - 1 : first);
+                 last / DIR_PER_SEC * DIR_PER_SEC > first
+                 ? last / DIR_PER_SEC * DIR_PER_SEC - 1 : first);
 }
 
 /* another system's: a whole file's entries after the end mark, the zeros
@@ -1456,7 +1469,7 @@ static unsigned long rm_first(void)
 
 static void remove_cross_setup(void)
 {
-    uint8_t sec[512];
+    uint8_t sec[NSEC];
     unsigned long first, last;
     put_file("/filler.bin", 10 * CLUSTER, 1, 65536);
     if (mkdir(RM_DIR) < 0)
@@ -1470,7 +1483,7 @@ static void remove_cross_setup(void)
         uint64_t s = entry_sector(c, i);
         if (host_read(s, 1, sec) < 0)
             fail("read");
-        uint8_t *e = sec + i % 16 * 32;
+        uint8_t *e = sec + i % DIR_PER_SEC * 32;
         memset(e, 0, 32);
         snprintf((char *)e, 12, "F%04lu   DAT", i);
         e[11] = 0x20;                   /* archive */
@@ -2072,7 +2085,7 @@ static long first_cluster(const char *path)
 static void mark_test(void)
 {
     static char buf[10000];
-    uint32_t fat[512 / 4];
+    uint32_t fat[FAT_PER_SEC];
     uint64_t start, data;
     put_file(MARK_FILE, 50000, 35, 4096);
     bytes(buf, sizeof buf, 36, 0);
@@ -2089,16 +2102,16 @@ static void mark_test(void)
     dc_discard_all(IF_MV(0));
     dc_unlock_cache();
     fat_get_offsets(IF_MV(0,) &start, &data);
-    const long fatsz = (data / 512 - 32) / 2;
-    if (host_read(32 + other / 128, 1, fat) < 0)
+    const long fatsz = (data / NSEC - RSV) / 2;
+    if (host_read(RSV + other / FAT_PER_SEC, 1, fat) < 0)
         fail("FAT");
-    const uint32_t second = fat[other % 128];
+    const uint32_t second = fat[other % FAT_PER_SEC];
     for (int copy = 0; copy < 2; copy++)
     {
-        const long sector = 32 + copy * fatsz + mine / 128;
+        const long sector = RSV + copy * fatsz + mine / FAT_PER_SEC;
         if (host_read(sector, 1, fat) < 0)
             fail("FAT");
-        fat[mine % 128] = second;
+        fat[mine % FAT_PER_SEC] = second;
         if (host_write(sector, 1, fat) < 0)
             fail("FAT");
     }
@@ -2165,7 +2178,7 @@ static bool full_counted_write(int fd, uint64_t data, long *reads)
     dc_commit_all(IF_MV(0));
     dc_discard_all(IF_MV(0));
     dc_unlock_cache();
-    host_count_reads(data / 512);
+    host_count_reads(data / NSEC);
     errno = 0;
     bool ok = full_write(fd);
     *reads = host_counted_reads();
@@ -2204,7 +2217,7 @@ static void full_test(const char *img)
     while (full_write(fd))
         written++;
     printf("full: %d writes of 8 KB until the volume was full; the FAT has "
-           "%ld sectors\n", written, (long)(data / 512 - 32) / 2);
+           "%ld sectors\n", written, (long)(data / NSEC - RSV) / 2);
     full_reads("then", fd, data);
     remove(FULL_SPARE);
     written = 0;
@@ -2264,7 +2277,7 @@ static void l1_test(void)
     static const char shortname[] = "LONGNA~1TXT";
     static const unsigned char at[13] = { 1, 3, 5, 7, 9, 14, 16, 18, 20, 22,
                                           24, 28, 30 };
-    uint8_t sec[512];
+    uint8_t sec[NSEC];
     if (mkdir("/L1") < 0)
         fail("mkdir");
     long c = first_cluster("/L1");

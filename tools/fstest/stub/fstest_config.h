@@ -47,6 +47,17 @@
 
 #define ROCKBOX_DIR "/.rockbox"
 
+#ifdef FSTEST_6G
+/* ipod6g.h's: the disk's logical sectors, 512 or 4096 bytes, as its
+   IDENTIFY data says (disk_get_log_sector_size(), stubs.c); a FAT of 4096
+   byte sectors over 512 byte ones is read 8 to one of its sectors */
+#define MAX_VIRT_SECTOR_SIZE 4096
+#define DEFAULT_VIRT_SECTOR_SIZE 4096
+#define MAX_PHYS_SECTOR_SIZE 4096
+#define MAX_VARIABLE_LOG_SECTOR 4096
+int disk_get_log_sector_size(void);
+#endif
+
 /* lets fat.c mount a FAT32 volume smaller than the spec's minimum */
 #define TEST_FAT
 
