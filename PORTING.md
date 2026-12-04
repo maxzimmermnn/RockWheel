@@ -371,7 +371,7 @@ Rückweg:
     ![Playlists](docs/ipod6g-screenshots/26-playlists-outside-library.png)
   - Dieselben Playlists jetzt in RockWheels eigener Ansicht (`ee2990e8b2`): Songs außerhalb
     der Datenbank stehen in Dateireihenfolge zwischen den Datenbank-Songs, mit Titel und
-    Artist aus den Tags, Noten-Kachel statt Cover und der Gesamtlänge im Kopf. Die Tags
+    Artist aus den Tags und der Gesamtlänge im Kopf (Cover siehe unten). Die Tags
     werden pro Playlist einmal gelesen (beim ersten Öffnen „Please wait“, Dauer im
     `health.log`) und neben dem Index in `playlist_index/<hash>.tag` zwischengespeichert,
     gültig für Größe und Zeit der Playlist-Datei. Der Index selbst enthält weiter nur
@@ -395,6 +395,36 @@ Rückweg:
   - Installiert als `56909d4329` (2026-12-04, mit OK): `config.cfg` und `health.log` vorher
     gesichert (`device-logs-2026-12-04/before-ee2990e8b2/`), Zip über `.rockbox` entpackt,
     alle 750 Dateien per SHA-1 geprüft, ausgeworfen.
+- Cover für Playlist-Songs außerhalb der Bibliothek (2026-12-04, `6b04826675`,
+  `506ba7fc14`, `HAVE_RW_PLAYLIST_FILE_COVERS`). Am Gerät zeigten diese Songs nur die
+  Noten-Kachel: Listen-Cover entstehen sonst nur beim Library-Update, im Cover-Flow-Plugin,
+  für Alben der Datenbank.
+  - Das eingebettete JPEG eines Songs wird auf dem iPod mit dem JPEG-Decoder des Kerns
+    dekodiert (`apps/recorder/jpeg_load.c`, sonst weder auf Video noch Classic gebaut; nur
+    für `ipod6g` zugeschaltet, ohne globales `HAVE_JPEG`, damit Plugin-API, Album-Art-Puffer
+    und Menü-Cover unverändert bleiben).
+  - Ein Cover pro Album (`itunesdb_album_key()`, ohne Album-Tag der Pfad des Songs). Ein
+    Song ohne eigenes Bild bekommt das Cover seines Albums, wenn ein anderer Song es hat.
+  - Gemeinsamer Cache für alle Playlists: `playlist_index/covers.pix` (60 × 60 px je Album,
+    so groß wie das Kopf-Cover) und `covers.key` (Album → Slot). Eine Playlist, die Crate
+    neu schreibt, behält ihre Cover.
+  - Gemacht wird im Leerlauf der Liste, ein Album pro Ruhephase: zuerst die Collage im
+    Kopf, dann die sichtbaren Zeilen, dann der Rest. Der Decoder gibt pro MCU-Zeile die CPU
+    ab (`yield()`), die Wiedergabe läuft weiter. Stack laut `-fstack-usage` im ungünstigsten
+    Pfad ca. 2–3 KB (`fix_huff_tbl` 1,3 KB). Dauer im `health.log`: „covers outside the
+    library made in … ms (the most … ms)“.
+  - Zeilen zeigen das Cover mit 36 px, der Kopf eine Collage aus bis zu vier Alben, die
+    Kachel in Playlists dieselbe Collage. Deren Slots stehen im Kopf der `.tag`-Datei
+    (Version 4); vor dem ersten Öffnen einer Playlist bleibt die Kachel die Noten-Kachel.
+  - PNG und progressives JPEG kann der Decoder nicht: „?“ wie bei Bibliotheks-Covern, im
+    Cache vermerkt. Eine Datei, die gerade nicht lesbar war, wird beim nächsten Öffnen erneut
+    versucht.
+  - Getestet im Simulator: JPEG, Album ohne eigenes Bild, PNG, progressiv, Collagen mit 2, 3
+    und 4 Covern in Kopf und Kachel, Kachel nach Neustart. `ipodvideo` byte-identisch.
+  - Noch offen: Now Playing und das Menü-Cover zeigen für diese Songs weiter die
+    Noten-Kachel (sie finden Cover über die Datenbank).
+    ![Cover](docs/ipod6g-screenshots/28-playlist-track-covers.png)
+    ![Collagen](docs/ipod6g-screenshots/29-playlist-track-collages.png)
   - Hinweis: RockWheel entfernt beim Indizieren Zeilen aus Playlists, deren Datei fehlt
     (`clean_playlist()`), am Gerät betrifft das `Electronic.m3u8` (`/<HDD0>/…`) und
     `OnTheGo.m3u8` (Drake, „Feel No Ways“).
