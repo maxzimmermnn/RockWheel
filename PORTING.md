@@ -57,6 +57,9 @@ stammen aus dem Lesen des Codes.
 
 ## Plan
 
+Implementierungsdetails: [docs/ipod6g-recon/plan-details.md](docs/ipod6g-recon/plan-details.md).
+Cover-Flow-Analyse: [docs/ipod6g-recon/coverflow.md](docs/ipod6g-recon/coverflow.md).
+
 Prüfungen nach jedem Schritt: `ipodvideo` bauen und alle `.o`, `.rock`, `.codec` mit der
 Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bauen; bei
 Änderungen an gemeinsamem Code `make -C tests check`. Jedes `HAVE_RW_*`, das
@@ -111,6 +114,8 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
 3. Frische `config.cfg` auf dem Gerät (alte bleibt im Backup)? Empfehlung: ja.
 4. Sound Check: nur absenken (heutiges RockWheel-Verhalten) oder wie Standard-Rockbox auch
    anheben, mit "Prevent Clipping"? Empfehlung: erst unverändert lassen.
+5. Sektorgröße der Karte (für Schritt 9): am iPod unter System > Debug > Disk info ablesen
+   oder ein rein lesendes `diskutil info` erlauben, wenn der iPod angeschlossen ist.
 
 ## Größte Risiken auf echter Hardware
 
