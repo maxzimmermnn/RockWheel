@@ -11140,6 +11140,12 @@ static bool rockbox_dir(const char *path)
 /* Finder's, with iTunesDB's songs */
 static bool finder_dir(const char *path)
 {
+#ifdef HAVE_RW_NO_ITUNES
+    /* none syncs: its music is walked as any other folder's
+       (itunesdb_synced_path()) */
+    (void)path;
+    return false;
+#endif
 #ifdef HAVE_MULTIVOLUME
     path_strip_volume(path, &path, false);
 #endif

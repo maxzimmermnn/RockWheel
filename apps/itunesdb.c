@@ -449,7 +449,15 @@ static const char *strip_volume(const char *path)
 /* in Finder's folder, whose files iTunesDB lists */
 bool itunesdb_synced_path(const char *path)
 {
+#ifdef HAVE_RW_NO_ITUNES
+    /* Nothing syncs into it: a file there, as one left by iTunes or copied
+       there, is an ordinary file, found by the scans after USB, checked as
+       gone, read for its own tags and cover, and under database.ignore */
+    (void)path;
+    return false;
+#else
     return !strncasecmp(strip_volume(path), MUSIC_DIR "/", sizeof(MUSIC_DIR));
+#endif
 }
 
 /* FNV-1a of more of a path, after the character before it, last: as
