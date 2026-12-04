@@ -322,6 +322,10 @@
    computer carry them there */
 #define HAVE_RW_VORBIS_LYRICS
 
+/* messages on a dark, rounded plaque in the themes that draw them in a
+   framed box, Classic and Modern, as Neo and Dieter have (apps/gui/ui_theme.c) */
+#define HAVE_RW_SPLASH_PLAQUE
+
 /* Cover Flow keeps the music playing as it opens, by default: the Video
    pauses it for the CPU, which the S5L8702 has to spare for both
    (Settings > Playback > Pause in Cover Flow sets it) */

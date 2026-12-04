@@ -1716,10 +1716,30 @@ void ui_theme_signal_changed(void)
     viewportmanager_theme_changed(THEME_STATUSBAR);
 }
 
+#ifdef HAVE_RW_SPLASH_PLAQUE
+/* A message's plaque (splash.c) where the theme has none of its own, as
+   Classic and Modern: rounded, dark in both looks, its text light, in
+   place of the framed box in the list's colours */
+static bool plaque_lent(void)
+{
+    return ui_theme_current()->metric[UI_METRIC_SPLASH_RADIUS] <= 0;
+}
+#endif
+
 unsigned ui_colour(enum ui_colour role)
 {
     if (role == UI_COLOUR_SIGNAL)
         return ui_theme_signal();
+#ifdef HAVE_RW_SPLASH_PLAQUE
+    if ((role == UI_COLOUR_SPLASH_FILL || role == UI_COLOUR_SPLASH_TEXT)
+        && plaque_lent())
+    {
+        if (role == UI_COLOUR_SPLASH_TEXT)
+            return RGB(0xf2, 0xf2, 0xf7);
+        return global_settings.dark_theme ? RGB(0x3a, 0x3a, 0x3c)
+                                          : RGB(0x2c, 0x2c, 0x2e);
+    }
+#endif
 #ifdef HAVE_COVER_TONE
     if (tone)
         return tone_now->colour[role];
@@ -2086,6 +2106,18 @@ int ui_metric(enum ui_metric metric)
 {
     if (metric == UI_METRIC_INITIAL_OPACITY)
         return ui_theme_look(global_settings.dark_theme)->initial_opacity;
+#ifdef HAVE_RW_SPLASH_PLAQUE
+    if (plaque_lent())
+    {
+        switch (metric)
+        {
+            case UI_METRIC_SPLASH_RADIUS: return 8;
+            case UI_METRIC_SPLASH_PAD_X:  return 12;
+            case UI_METRIC_SPLASH_PAD_Y:  return 6;
+            default: break;
+        }
+    }
+#endif
     return ui_theme_current()->metric[metric];
 }
 
