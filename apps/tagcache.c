@@ -13098,6 +13098,14 @@ bool tagcache_check_sync(void)
         return false;
     /* a build restoring statistics goes on, also without iTunesDB */
     if (itunesdb_changed()
+#ifdef HAVE_RW_NO_ITUNES
+        /* No Finder sync makes the first library on this iPod: without a
+           database yet, the songs copied onto the disk are taken in as after
+           a sync, under Updating Library with their covers, rather than left
+           to Initialize Now. At boot and after USB alike */
+        || (!db_file_exists(TAGCACHE_FILE_MASTER)
+            && !(audio_status() & AUDIO_STATUS_PLAY))
+#endif
         || (restore_pending && !(audio_status() & AUDIO_STATUS_PLAY)))
     {
         no_space = false;
