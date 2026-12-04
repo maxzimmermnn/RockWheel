@@ -114,8 +114,9 @@ Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bau
 3. Frische `config.cfg` auf dem Gerät (alte bleibt im Backup)? Empfehlung: ja.
 4. Sound Check: nur absenken (heutiges RockWheel-Verhalten) oder wie Standard-Rockbox auch
    anheben, mit "Prevent Clipping"? Empfehlung: erst unverändert lassen.
-5. Sektorgröße der Karte (für Schritt 9): am iPod unter System > Debug > Disk info ablesen
-   oder ein rein lesendes `diskutil info` erlauben, wenn der iPod angeschlossen ist.
+5. Sektorgröße der Karte (für Schritt 9): Darf ich ein rein lesendes `diskutil info`
+   ausführen, sobald der iPod angeschlossen ist? (Der Debug-Bildschirm "Disk info" zeigt nur
+   die Clustergröße.) Empfehlung: ja.
 
 ## Größte Risiken auf echter Hardware
 
