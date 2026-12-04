@@ -311,6 +311,11 @@
    the pane, where a language has them (root_menu.c) */
 #define HAVE_RW_PANE_SHORT_NAMES
 
+/* a FLAC's LYRICS or UNSYNCEDLYRICS comment shown as embedded lyrics, as an
+   MP3's USLT frame is (lib/rbcodec/metadata/vorbis.c): files copied from a
+   computer carry them there */
+#define HAVE_RW_VORBIS_LYRICS
+
 /* start with a logo on black, the way the stock firmware starts, instead of
    the Rockbox logo and version; where the Video has it, on the same screen */
 #define STOCK_BOOT_LOGO

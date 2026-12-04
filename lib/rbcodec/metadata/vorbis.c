@@ -458,6 +458,23 @@ long read_vorbis_tags(int fd, struct mp3entry *id3,
             continue;
         }
 
+#ifdef HAVE_RW_VORBIS_LYRICS
+        /* A FLAC's own lyrics, synced or not, as those of an ID3 USLT frame:
+           where they are, read when Now Playing shows them (apps/gui/
+           lyrics.c). Only in FLAC, whose comment block is contiguous; an
+           Ogg page boundary could cut through one in Vorbis or Opus */
+        if (id3->codectype == AFMT_FLAC && !id3->has_embedded_lyrics
+            && len > 0 && (!strcasecmp(name, "LYRICS")
+                           || !strcasecmp(name, "UNSYNCEDLYRICS")))
+        {
+            id3->has_embedded_lyrics = true;
+            id3->embedded_lyrics.pos = lseek(file.fd, 0, SEEK_CUR) - read_len;
+            id3->embedded_lyrics.size = len;
+            id3->embedded_lyrics.encoding = CHAR_ENC_UTF_8;
+            continue;
+        }
+#endif
+
         len = parse_tag(name, id3->path, id3, buf, buf_remaining, TAGTYPE_VORBIS);
 
         buf += len;
