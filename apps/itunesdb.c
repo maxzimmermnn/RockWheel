@@ -525,6 +525,14 @@ static bool db_seen;
 
 static bool db_stamp(uint32_t *size, uint32_t *mtime)
 {
+#ifdef HAVE_RW_NO_ITUNES
+    /* No Finder sync on this iPod: an iTunesDB left on the disk, as from
+       Apple's firmware, is never taken for one. Everything that reads it,
+       its Play Counts and its ArtworkDB goes through here */
+    (void)size;
+    (void)mtime;
+    return false;
+#endif
     const bool found = dir_file_stamp("iTunesDB", size, mtime);
     if (found)
         db_seen = true;
@@ -607,7 +615,11 @@ static void read_device_name(void)
 {
     unsigned char h[44];
     unsigned char text[2 * (sizeof(device_name) / 3)];
+#ifdef HAVE_RW_NO_ITUNES
+    const int fd = -1; /* as db_stamp(): no iTunesDB is read */
+#else
     int fd = open(ITUNESDB_DIR "/iTunesDB", O_RDONLY);
+#endif
 
     device_name[0] = '\0';
     if (fd < 0)

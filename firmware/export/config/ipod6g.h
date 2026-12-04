@@ -296,4 +296,10 @@
 /* Night Shift, Display's and Night Mode's: the pixels warmed on their way to
    the display (lcd_set_tint(), lcd-s5l8702.c); not the video's YUV blits */
 #define HAVE_LCD_TINT
+/* No Finder or iTunes sync: music is copied onto the disk as files. No
+   iTunesDB, Play Counts or ArtworkDB is read, even one left on the disk
+   (apps/itunesdb.c); Sound Check takes the files' ReplayGain tags. With
+   USB_IPOD_IDENTITY and USB_APPLE_DISK_MODE not defined, USB answers as
+   Rockbox does and writes no SysInfoExtended */
+#define HAVE_RW_NO_ITUNES
 #endif
