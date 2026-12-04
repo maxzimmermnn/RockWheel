@@ -3297,6 +3297,9 @@ struct covers_entry {
 /* an album's cover in memory: its state, or its slot's */
 #define COVER_TODO  (-1)    /* to be made */
 #define COVER_BAD   (-2)    /* can't be shown */
+#define COVER_SHOWN (-3)    /* made, but not kept: shown in the rows alone */
+#define COVER_LATER (-4)    /* not read, as the file couldn't be: tried again
+                               as the playlist opens next */
 struct lp_cover {
     uint64_t album;
     int32_t state;          /* its slot, COVER_TODO or COVER_BAD */
@@ -3473,10 +3476,11 @@ static void cover_make(int k)
     /* the decoder's room, under the covers */
     char *room = (char *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 8);
     const int size = lp.pool + lp.pool_size - room;
-    bool made = false;
+    bool made = false, decoded = false;
     const int fd = open(file_song_path(cover->song), O_RDONLY);
     if (fd >= 0 && size > 0 && lseek(fd, info.pic_pos, SEEK_SET) >= 0)
     {
+        decoded = true;
         struct bitmap bm = { .width = COVER_BIG, .height = COVER_BIG,
                              .data = (unsigned char *)room };
         cpu_boost(true);
@@ -3493,9 +3497,17 @@ static void cover_make(int k)
         album_header_cover_fill((const fb_data *)room, COVER_BIG,
                                 lp.cover_pixels + k * COVER_PIXELS,
                                 COVER_SIDE, COVER_SIDE);
-    const int32_t slot = covers_keep(cover->album,
-                                     made ? (const fb_data *)room : NULL);
-    cover->state = made ? MAX(slot, 0) : COVER_BAD;
+    /* kept for every playlist: a picture made, or one the decoder refused,
+       as a PNG inside or a progressive JPEG; not a file that couldn't be
+       read now */
+    if (!decoded)
+        cover->state = COVER_LATER;
+    else
+    {
+        const int32_t slot = covers_keep(cover->album,
+                                         made ? (const fb_data *)room : NULL);
+        cover->state = !made ? COVER_BAD : slot >= 0 ? slot : COVER_SHOWN;
+    }
     lp.cover_todo--;
     const long ticks = current_tick - start;
     lp.covers_made++;
@@ -3520,7 +3532,7 @@ static bool collage_covers(int *cover, int *n)
             continue;
         const int c = file_song_info(i).cover;
         if (c < 0 || !lp.cover || c >= lp.cover_count
-            || lp.cover[c].state == COVER_BAD)
+            || (lp.cover[c].state < 0 && lp.cover[c].state != COVER_TODO))
             continue;
         bool seen = false;
         for (int k = 0; k < *n && !seen; k++)
@@ -3644,7 +3656,7 @@ static int file_song_cover(int song, const fb_data **pixels)
         return LIST_COVER_NOTE;
     if (lp.cover[c].state == COVER_BAD)
         return LIST_COVER_UNSUPPORTED;
-    if (lp.cover[c].state < 0)
+    if (lp.cover[c].state < 0 && lp.cover[c].state != COVER_SHOWN)
         return LIST_COVER_NOTE;
     *pixels = lp.cover_pixels + c * COVER_PIXELS;
     return LIST_COVER_PIXELS;
@@ -3706,7 +3718,8 @@ int lp_rows_file_collage(const int *slots, int n, const fb_data **pixels)
             x = k ? h : 0, y = 0, w = k ? r : h, ht = COVER_SIDE;
         else
         {
-            const int q = n == 3 ? k + 1 : k;
+            /* of 3, the second at the top right, the third under it */
+            const int q = n == 3 ? (k == 1 ? 1 : 3) : k;
             x = q & 1 ? h : 0, y = q & 2 ? h : 0;
             w = q & 1 ? r : h, ht = q & 2 ? r : h;
         }
