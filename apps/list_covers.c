@@ -67,8 +67,15 @@
 /* A cover's place in the file, read as it is: its pixels in whole sectors,
    as the disk is read by them (file_read_mapped()), the rest zeros: the iPod
    photo's 32 px fill 2 KB, the Video's 36 px 3 KB with 480 B over. A file of
-   covers of another side is made again (the header's side) */
-#define SLOT_SIZE   ((COVER_BYTES + 511) / 512 * 512)
+   covers of another side is made again (the header's side). On a target
+   whose volumes may have larger logical sectors (the 6G's, up to 4 KB) a
+   slot is whole ones of the largest, as file_map() maps whole sectors */
+#ifdef MAX_VARIABLE_LOG_SECTOR
+#define SLOT_ALIGN  MAX_VARIABLE_LOG_SECTOR
+#else
+#define SLOT_ALIGN  512
+#endif
+#define SLOT_SIZE   ((COVER_BYTES + SLOT_ALIGN - 1) / SLOT_ALIGN * SLOT_ALIGN)
 #define NO_SLOT     0xffff
 /* in the slots kept in memory, an album without one whose picture isn't
    shown, by its reason */
