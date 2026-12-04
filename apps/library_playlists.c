@@ -2766,7 +2766,7 @@ static struct {
    LP_DIR "/<hash>.tag", for the playlist's file as it is (tags_open()) */
 #define LP_FILE_SONG    0xfffffffeu
 #define LP_TAGS_MAGIC   0x504c5447 /* "PLTG" */
-#define LP_TAGS_VERSION 4
+#define LP_TAGS_VERSION 5
 
 struct lp_tags_head {
     uint32_t magic, version;
@@ -3271,7 +3271,7 @@ static void index_write_merged(void)
    COVERS_KEY; a picture that can't be decoded, as a PNG or a progressive
    JPEG, kept there as such, to show its "?" (cover_caution.h) */
 #define COVERS_MAGIC    0x504c434b /* "PLCK" */
-#define COVERS_VERSION  2
+#define COVERS_VERSION  3
 /* kept as large as a header's cover (album_header.c), shown in the rows as
    small as theirs */
 #define COVER_BIG       60
@@ -3304,7 +3304,8 @@ struct lp_cover {
     uint64_t album;
     int32_t state;          /* its slot, COVER_TODO or COVER_BAD */
     int16_t song;           /* one of the songs whose picture it is made of */
-    int16_t unused;
+    int16_t in_memory;      /* its pixels: of a slot, read as a row shows it
+                               (file_song_cover()) */
 };
 
 /* The covers of the shown songs' albums: as many as the pool has room for
@@ -3392,24 +3393,9 @@ static void NO_INLINE load_covers(void)
     }
     if (fd >= 0)
         close(fd);
-    fd = open(COVERS_PIX, O_RDONLY);
-    fb_data *big = (fb_data *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 8);
+    /* their pixels read as their rows are drawn, as the library's are */
     for (int k = 0; k < n; k++)
-    {
-        if (cover[k].state >= 0)
-        {
-            if (fd >= 0
-                && lseek(fd, (off_t)cover[k].state * BIG_BYTES, SEEK_SET) >= 0
-                && read(fd, big, BIG_BYTES) == BIG_BYTES)
-                album_header_cover_fill(big, COVER_BIG, pixels + k * COVER_PIXELS,
-                                        COVER_SIDE, COVER_SIDE);
-            else
-                cover[k].state = COVER_TODO;
-        }
         lp.cover_todo += cover[k].state == COVER_TODO;
-    }
-    if (fd >= 0)
-        close(fd);
 }
 
 /* An album's cover made, or none, kept for every playlist: its slot, or
@@ -3425,13 +3411,28 @@ static int32_t covers_keep(uint64_t album, const fb_data *pixels)
         || head.magic != COVERS_MAGIC || head.version != COVERS_VERSION
         || head.side != COVER_BIG)
     {
-        /* made anew, and its pictures with it */
+        /* made anew, and its pictures with it: its head first, as a file
+           is never sought past its end (file.c) */
         head = (struct covers_head){ .magic = COVERS_MAGIC,
                                      .version = COVERS_VERSION,
                                      .side = COVER_BIG };
         remove(COVERS_PIX);
-        ftruncate(fd, 0);
+        if (ftruncate(fd, 0) < 0 || lseek(fd, 0, SEEK_SET) < 0
+            || write(fd, &head, sizeof(head)) != sizeof(head))
+        {
+            close(fd);
+            return COVER_BAD;
+        }
     }
+    /* as many entries as are whole, of one cut off in its write */
+    const off_t key_size = lseek(fd, 0, SEEK_END);
+    if (key_size < (off_t)sizeof(head))
+    {
+        close(fd);
+        return COVER_BAD;
+    }
+    head.count = MIN(head.count, (key_size - sizeof(head))
+                                 / sizeof(struct covers_entry));
     int32_t slot = COVER_BAD;
     if (pixels)
     {
@@ -3507,6 +3508,7 @@ static void cover_make(int k)
         const int32_t slot = covers_keep(cover->album,
                                          made ? (const fb_data *)room : NULL);
         cover->state = !made ? COVER_BAD : slot >= 0 ? slot : COVER_SHOWN;
+        cover->in_memory = made;
     }
     lp.cover_todo--;
     const long ticks = current_tick - start;
@@ -3654,11 +3656,34 @@ static int file_song_cover(int song, const fb_data **pixels)
         return LIST_COVER_UNSUPPORTED;
     if (c < 0 || !lp.cover || c >= lp.cover_count)
         return LIST_COVER_NOTE;
-    if (lp.cover[c].state == COVER_BAD)
+    struct lp_cover *cover = &lp.cover[c];
+    if (cover->state == COVER_BAD)
         return LIST_COVER_UNSUPPORTED;
-    if (lp.cover[c].state < 0 && lp.cover[c].state != COVER_SHOWN)
+    if (cover->state < 0 && cover->state != COVER_SHOWN)
         return LIST_COVER_NOTE;
-    *pixels = lp.cover_pixels + c * COVER_PIXELS;
+    fb_data *own = lp.cover_pixels + c * COVER_PIXELS;
+    if (!cover->in_memory)
+    {
+        /* kept: read as large as it is, through the pool's free room, and
+           made as small as a row's; made again if it can't be read */
+        fb_data *big = (fb_data *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 8);
+        const int fd = open(COVERS_PIX, O_RDONLY);
+        const bool got = fd >= 0
+            && (char *)(big + BIG_PIXELS) <= lp.pool + lp.pool_size
+            && lseek(fd, (off_t)cover->state * BIG_BYTES, SEEK_SET) >= 0
+            && read(fd, big, BIG_BYTES) == BIG_BYTES;
+        if (fd >= 0)
+            close(fd);
+        if (!got)
+        {
+            cover->state = COVER_TODO;
+            lp.cover_todo++;
+            return LIST_COVER_NOTE;
+        }
+        album_header_cover_fill(big, COVER_BIG, own, COVER_SIDE, COVER_SIDE);
+        cover->in_memory = true;
+    }
+    *pixels = own;
     return LIST_COVER_PIXELS;
 }
 
