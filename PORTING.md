@@ -442,6 +442,14 @@ Rückweg:
   - Gemessen am Gerät (vor dem Fix): 23 Cover in 4750 ms, also rund 200 ms pro Cover, das
     längste 1580 ms. Die Oberfläche steht während eines Covers, daher nur im Leerlauf und
     einmal pro Album.
+  - Cover beim „Updating Library“ (`0c0a03930e`), wie bei RockWheels eigenen Playlists: nach den
+    Playlist-Indizes ein Schritt „playlist covers“ (`lp_covers_all()`), der für jede Playlist
+    mit Songs außerhalb der Bibliothek Tags liest und fehlende Cover macht, mit „x of y
+    albums“. Erst gezählt, dann gemacht. Eine Playlist, deren Cover alle gemacht sind, trägt
+    im Kopf ihrer `.tag`-Datei die Id des Cover-Caches (`covers.key`) und wird bei späteren
+    Starts und nach USB übersprungen, ohne geladen zu werden. Die Playlist-Ansicht macht
+    weiterhin, was dann noch fehlt. Im Simulator: erster Start macht alle Cover, Kachel vor
+    dem ersten Öffnen da, zweiter Start ohne Arbeit.
     ![Cover](docs/ipod6g-screenshots/28-playlist-track-covers.png)
     ![Collagen](docs/ipod6g-screenshots/29-playlist-track-collages.png)
   - Hinweis: RockWheel entfernt beim Indizieren Zeilen aus Playlists, deren Datei fehlt
