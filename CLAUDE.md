@@ -57,7 +57,12 @@ Umbau möglich.
 
 ## Build
 
-Toolchain (einmalig): `tools/rockboxdev.sh --target=a --prefix=$HOME/rockbox-toolchain`.
+Toolchain (ist installiert in `~/rockbox-toolchain`): `tools/rockboxdev.sh --target=a
+--prefix=$HOME/rockbox-toolchain`. Auf macOS braucht das Skript GNU-Tools aus Homebrew
+(gnu-sed, coreutils, texinfo, automake, make).
+
+Achtung beim Testen: Der Simulator bildet LCD-Treiber, `fat.c` auf echten Sektorgrößen,
+Dircache, ATA und USB des Geräts nicht ab.
 
 ```sh
 export PATH="$HOME/rockbox-toolchain/bin:$PATH"

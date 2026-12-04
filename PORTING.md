@@ -5,11 +5,22 @@
 | Phase | Inhalt | Stand |
 |---|---|---|
 | 0 | Fork, Remotes, Branch, Doku | fertig |
-| 1 | Recon und Portierungsplan | läuft |
-| 2 | Baseline-Builds | offen (nach Checkpoint) |
+| 1 | Recon, Toolchain, Portierungsplan | fertig, **wartet auf OK** (Checkpoint) |
+| 2 | Baseline-Builds | offen |
 | 3 | Port | offen |
 | 4 | Tests im Simulator, Review | offen |
 | 5 | Gerät | offen |
+
+Bisher wurde kein Code geändert und noch nichts von RockWheel gebaut. Alle Befunde unten
+stammen aus dem Lesen des Codes.
+
+## Umgebung
+
+- Toolchain: `~/rockbox-toolchain` (arm-elf-eabi-gcc 9.5.0, binutils 2.38), nativ auf
+  Apple Silicon mit unverändertem `tools/rockboxdev.sh`, ohne `sudo`.
+- Per `brew` ergänzt: gnu-sed, coreutils (mit `--ignore-dependencies`), texinfo, automake,
+  make.
+- SDL2: sdl2-compat 2.32.74 (auf SDL3). Der Simulator wird mit Homebrews `gcc-16` gebaut.
 
 ## Entscheidungen
 
@@ -18,19 +29,104 @@
 - Das Repo liegt im Unterordner `rockwheel-classic/RockWheel`; `PROMPT.md` bleibt außerhalb.
 - Die Rockbox-Basis `f3ffe789ef` ist in der RockWheel-Historie enthalten; die komplette
   Rockbox-Historie wurde deshalb nicht zusätzlich geholt.
+- `CLAUDE.md` steht in der Upstream-`.gitignore` und wurde mit `git add -f` aufgenommen.
 
-### Portiert
+## Recon-Ergebnisse
 
-(noch nichts)
+- **Cover ohne iTunes:** Cover Flow ist das Plugin `pictureflow`. `ITUNESDB_HAVE_ART` ist auf
+  `ipod6g` bereits wahr. Der Cover-Durchlauf liest eingebettete Baseline-JPEGs und
+  Ordnerbilder (`<album>`, `cover` als jpeg/jpg/bmp, `folder.jpg`) ohne iTunesDB.
+- **PNG und progressive JPEG** zeigt das Gerät nicht an (außer über `covers_inbox.dat` vom
+  Mac). Ist das eingebettete Bild so eines, wird trotzdem noch das Ordnerbild versucht.
+- **Themes, Fonts, Backdrops** werden nach 320x240x16 gepackt und brauchen keine Änderung.
+  Modellgebunden ist nur das Kürzen der Plugin-Liste (`tools/buildzip.pl`).
+- **Sicherer Linkfehler:** `apps/list_covers.c` ruft `ata_spin_waits()` und
+  `ata_dma_yield_always()` auf; beide gibt es nur in `firmware/drivers/ata.c`, das auf
+  `ipod6g` nicht gebaut wird.
+- **Stille Lücke LCD:** `s5l8702/lcd-s5l8702.c` ruft RockWheels Update-Hooks nicht auf
+  (Übergänge, Schatten der Menü-Pane, Helligkeitsleiste). Der Simulator ruft sie auf, zeigt
+  den Fehler also nicht.
+- **Stille Lücke Tasten:** In `s5l8702/ipod6g/button-target.h` fehlen die Makros für
+  "Wake Screen".
+- **Sound Check** nutzt ohne iTunesDB schon die ReplayGain-Tags, senkt aber nur ab (maximal
+  0 dB).
+- **Ohne Modell-Guard** (also vermutlich vorhanden, zu testen): Lyrics, EQ-Presets,
+  RAM-Datenbank, journaled Commits, vorberechnete Cover und Farben. `database.ignore` gilt
+  auch für den Cover-Durchlauf.
+- **Single-Core:** `codec_cop` und COP-Zeichnen sind sauber über `NUM_CORES > 1` geschützt.
 
-### Deaktiviert
+## Plan
 
-(noch nichts)
+Prüfungen nach jedem Schritt: `ipodvideo` bauen und alle `.o`, `.rock`, `.codec` mit der
+Baseline vergleichen (ohne Versionsobjekt); `ipod6g` nativ und als Simulator bauen; bei
+Änderungen an gemeinsamem Code `make -C tests check`. Jedes `HAVE_RW_*`, das
+`IPOD_VIDEO || IPOD_COLOR` ersetzt, wird auch in `ipodcolor.h` gesetzt. Neue Einträge in
+`ipod6g.h` stehen unter `#ifndef BOOTLOADER`.
+
+| # | Schritt | Dateien | Risiko |
+|---|---|---|---|
+| 0 | Baselines: `ipodvideo`, `ipod6g`, Simulator, Tests; `ipod6g`-Bootloader nur als Vergleich bauen (nie installieren) | - | niedrig |
+| 1 | Linkfehler beheben (`HAVE_RW_ATA_WAIT_CONTROL`), weitere Buildfehler | `config.h`, `list_covers.c` | niedrig |
+| 2 | LCD-Hooks nachrüsten; Night Shift als zweiter Commit | `lcd-s5l8702.c`, `ipod6g.h` | mittel, nur am Gerät prüfbar |
+| 3 | Eingabe: Wake Screen, `WHEEL_ACCEL_START 360` | `ipod6g/button-target.h`, `ipod6g.h` | niedrig |
+| 4 | iTunes sauber abschalten (`HAVE_RW_NO_ITUNES`), damit auch eine alte iTunesDB nicht importiert wird | `itunesdb.c`, `ipod6g.h` | niedrig |
+| 5 | Große Bibliothek (`HAVE_RW_LARGE_LIBRARY`): Werte wie Video | `tagcache.c`, `settings_list.c`, Config-Header | mittel |
+| 6 | Cover-Pfad: Listen-Cover-Slots auf 4 KB ausrichten, Mikrosekunden-Timer für Cover Flow | `list_covers.c`, `pictureflow.c` | mittel |
+| 7 | UI-Parität: Boot-Logo, Zusatz-Threads, ggf. kurze Menütexte | `ipod6g.h`, `root_menu.c`, `.lang` | niedrig |
+| 8 | Simulator-Tests mit Testbibliothek, Screenshots | `docs/ipod6g-screenshots/` | - |
+| 9 | Vor dem ersten Schreiben aufs Gerät: Sektorgröße der Karte lesen; bei 4096/2048 `tools/fstest` anpassen und bestehen lassen | `tools/fstest` | höchstes (Daten) |
+| 10 | Gerätestart ohne Write-Behind (Phase 5) | - | - |
+| 11 | USB Write-Behind, eigener Commit, mit Prüfsummen-Test | `ipod6g.h` | hoch |
+
+### Grenzen der Bibliothek (Schätzung)
+
+- 65000 Titel (`LIBRARY_ROWS_MAX`); pro Titel etwa 137 B exakt plus ca. 170 B Strings,
+  also etwa 20 MB bei 65000.
+- Dircache maximal 6 MB, zählt alle Dateien auf der Karte; wird vermutlich bei 60-70k
+  Dateien eng.
+- 26000 verschiedene Cover (`COVERS_SLOTS_MAX`), etwa 230 MB Platz je 1000 Cover.
+
+### Funktionen
+
+| Funktion | Plan | Grund |
+|---|---|---|
+| Cover Flow, kinetisches Scrollen, Listen, Album-Header, Now-Playing-Farben | portieren | gleicher Code, Schritte 1, 2, 6 |
+| Theme, Fonts, Icons, Menüs, Boot-Logo | portieren | Schritte 2, 7 |
+| Lyrics, EQ-Presets, RAM-DB, Journal, vorberechnete Cover | portieren | ohne Guard, testen |
+| Sound Check | über ReplayGain-Tags | nur Absenkung |
+| Night Shift, Write-Behind | portieren, späte Commits | Schritte 2, 11 |
+| iTunesDB, ArtworkDB, Play Counts, SysInfoExtended, Apple-USB-Identität, Synced Covers | deaktiviert | kein Finder/iTunes-Sync |
+| Dual-Core-Decoding, Zeichnen auf dem COP | entfällt | Single-Core |
+| PNG-/progressive Cover auf dem Gerät | zurückgestellt | auf dem Mac lösen |
+| USB-Zeile (Sync/Charge/Ask), RockWheel-USB- und Ladebildschirm | zurückgestellt | an `USB_IPOD_IDENTITY` gebunden |
+| Idle Sleep, Turn Off After Sleep, Akkustand-Haltung | zurückgestellt | Messwerte für den Classic fehlen |
+| Hang-Catcher, Panic Record, CPU-Zeit, ATA-Zähler | zurückgestellt | PortalPlayer-spezifisch |
+| DAC-Standby, PCF50605-Zubehör-Polling | deaktiviert | andere Hardware |
+
+## Offene Fragen an den Nutzer
+
+1. Darf Crate (oder ein Mac-Skript) ein Baseline-`cover.jpg` in Albumordner schreiben, deren
+   Cover PNG oder progressiv ist? Empfehlung: ja.
+2. Alle Rockbox-Plugins oder RockWheels gekürzte Liste? Empfehlung: alle.
+3. Frische `config.cfg` auf dem Gerät (alte bleibt im Backup)? Empfehlung: ja.
+4. Sound Check: nur absenken (heutiges RockWheel-Verhalten) oder wie Standard-Rockbox auch
+   anheben, mit "Prevent Clipping"? Empfehlung: erst unverändert lassen.
+
+## Größte Risiken auf echter Hardware
+
+1. RockWheels stark geändertes `fat.c`/Dircache auf einem Volume mit Sektoren ungleich 512.
+2. Write-Behind auf dem DesignWare-USB-Controller.
+3. RockWheels umgeschriebener USB-Stack samt iAP2, auf diesem Controller nie gelaufen.
+4. LCD-Hooks: hängendes oder veraltetes Bild, Tearing.
+5. Single-Core-Last: Cover Flow bei Hi-Res-FLAC; Dauer des ersten Cover-Durchlaufs.
+6. `ata_flush` wird jetzt beim Speichern der Datenbank aufgerufen (Auswerfen/Ausschalten
+   testen).
+7. IRAM, Stack und Alignment durch Änderungen an Kernel, `pcmbuf` und DSP.
 
 ## Bekannte Probleme
 
-(noch keine)
+Noch keine aus Builds oder Tests; erwartete siehe Recon-Ergebnisse.
 
 ## Testergebnisse
 
-(noch keine)
+- Toolchain-Smoke-Test (ARM926EJ-S und ARM7TDMI, Link gegen libgcc): bestanden.
