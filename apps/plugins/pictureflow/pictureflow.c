@@ -713,6 +713,10 @@ static int seek_cap;
 #if CONFIG_CPU == PP5020 || CONFIG_CPU == PP5022 || CONFIG_CPU == PP5024
 /* the SoC's microsecond timer, USEC_TIMER, whose header plugins don't see */
 #define PF_USEC_TIMER (*(volatile unsigned long *)0x60005010)
+#elif CONFIG_CPU == S5L8702 && !defined(SIMULATOR)
+/* the S5L8702's: timer E's count, TECNT (s5l87xx.h), at 1 MHz from 0 to ~0
+   (clocking-s5l8702.c) */
+#define PF_USEC_TIMER (*(volatile unsigned long *)0x3C7000B4)
 #endif
 static unsigned long anim_clock;
 static bool anim_clock_running;
