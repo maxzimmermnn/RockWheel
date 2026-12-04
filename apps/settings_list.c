@@ -1304,6 +1304,16 @@ const int volume_steps[VOLUME_STEPS] = {
     -49, -59
 };
 #define NIGHT_VOLUME_DEFAULT -12
+#elif defined(HAVE_CS42L55)
+/* the CS42L55's scale of -60 to +12 dB (iPod Classic), the whole dB nearest the
+   exact curve on it: with the Video's table, its fixed points every 5% were
+   off this curve by up to 14 dB, the volume dropping there and rising again as
+   the wheel went up */
+const int volume_steps[VOLUME_STEPS] = {
+    12, 11, 9, 8, 7, 5, 3, 2, 0, -2, -4, -7, -10, -12, -16, -20, -24, -29, -36,
+    -46
+};
+#define NIGHT_VOLUME_DEFAULT 0
 #else
 /* the WM8758's scale of -90 to 0 dB (iPod Video), the whole dB nearest the exact
    curve: the fixed point's but at 10%, -53 against -54, and still rising there */
