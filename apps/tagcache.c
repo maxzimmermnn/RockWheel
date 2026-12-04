@@ -13098,20 +13098,43 @@ void tagcache_covers_changed(bool changed)
    The fingerprint's walk before the post yields, so USB can come between. */
 static volatile bool check_owed;
 
+#ifdef HAVE_RW_NO_ITUNES
+/* No Finder sync makes the first library on this iPod: without a database
+   yet, the songs copied onto the disk are taken in as after a sync, under
+   Updating Library with their covers, rather than left to Initialize Now;
+   at boot and after USB alike. Tried twice a boot at most: once, and again
+   after a USB session cut it short. One that can't end (no room, a commit
+   put off for memory or held by database_commit.ignore) doesn't scan the
+   whole disk again at each USB; Initialize Now still can */
+#define FIRST_BUILD_TRIES 2
+static int first_build_tries;
+
+static bool first_build_due(void)
+{
+    return first_build_tries < FIRST_BUILD_TRIES
+           && !db_file_exists(TAGCACHE_FILE_MASTER)
+           && !db_file_exists(TAGCACHE_FILE_NOCOMMIT)
+           && !(audio_status() & AUDIO_STATUS_PLAY);
+}
+#endif
+
 bool tagcache_check_sync(void)
 {
     if (!tc_stat.initialized || import_phase != TAGCACHE_IMPORT_NONE)
         return false;
+#ifdef HAVE_RW_NO_ITUNES
+    if (first_build_due())
+    {
+        first_build_tries++;
+        no_space = false;
+        check_owed = true;
+        set_import_phase(TAGCACHE_IMPORT_READING);
+        queue_post(&tagcache_queue, Q_SYNCED, 0);
+        return true;
+    }
+#endif
     /* a build restoring statistics goes on, also without iTunesDB */
     if (itunesdb_changed()
-#ifdef HAVE_RW_NO_ITUNES
-        /* No Finder sync makes the first library on this iPod: without a
-           database yet, the songs copied onto the disk are taken in as after
-           a sync, under Updating Library with their covers, rather than left
-           to Initialize Now. At boot and after USB alike */
-        || (!db_file_exists(TAGCACHE_FILE_MASTER)
-            && !(audio_status() & AUDIO_STATUS_PLAY))
-#endif
         || (restore_pending && !(audio_status() & AUDIO_STATUS_PLAY)))
     {
         no_space = false;
