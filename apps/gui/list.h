@@ -433,6 +433,11 @@ extern int list_get_nb_lines(struct gui_synclist *list, enum screen_type screen)
 extern long gui_synclist_playing(void);
 /* the same now, as for a Select on a row */
 extern long gui_synclist_song_playing(void);
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+/* gui_synclist_song_playing()'s for a song the database hasn't, by its
+   path: below 0, never an entry's */
+extern long gui_synclist_path_id(const char *path);
+#endif
 extern void gui_synclist_set_voice_callback(struct gui_synclist * lists, list_speak_item voice_callback);
 extern void gui_synclist_set_viewport_defaults(struct viewport *vp, enum screen_type screen);
 #ifdef HAVE_LCD_COLOR

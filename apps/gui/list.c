@@ -47,6 +47,9 @@
 #include "chapters.h"
 #include "wheel_policy.h"
 #include "radio.h"
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+#include "itunesdb.h"
+#endif
 
 /* The minimum number of pending button events in queue before starting
  * to limit list drawing interval.
@@ -327,8 +330,21 @@ long gui_synclist_song_playing(void)
     if (!(audio_status() & AUDIO_STATUS_PLAY))
         return 0;
     const struct mp3entry *id3 = audio_current_track();
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    /* one the database hasn't, as a playlist's in /Playlist-Tracks: by its
+       path, so that the speaker moves from one such song to the next */
+    if (id3 && id3->tagcache_idx <= 0 && id3->path[0])
+        return gui_synclist_path_id(id3->path);
+#endif
     return id3 ? MAX(id3->tagcache_idx, 0) : 0;
 }
+
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+long gui_synclist_path_id(const char *path)
+{
+    return -1 - (long)(itunesdb_path_hash(path) & 0x3fffffff);
+}
+#endif
 
 long gui_synclist_playing(void)
 {

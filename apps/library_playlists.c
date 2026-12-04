@@ -62,6 +62,10 @@
 #include "storage.h"
 #include "ata_idle_notify.h"
 #include "health_log.h"
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+#include <limits.h>
+#include "metadata.h"
+#endif
 
 /* Rockbox's viewer read them a window of 200 lines at a time from the file,
    again as it scrolled past one, and looked up each title as it showed,
@@ -2487,7 +2491,11 @@ static void remove_gone(void)
                     || !strcasecmp(e->d_name, LP_PLAYING + sizeof(LP_DIR))
                     || !strcasecmp(e->d_name, LP_PLAYING2 + sizeof(LP_DIR))
                     || !strcasecmp(e->d_name, LP_PLAYING_FROM + sizeof(LP_DIR));
-        if (!strcasecmp(ext, ".idx") && ext - e->d_name == 16)
+        if ((!strcasecmp(ext, ".idx")
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+             || !strcasecmp(ext, ".tag")
+#endif
+            ) && ext - e->d_name == 16)
         {
             char high[9];
             strmemccpy(high, e->d_name, sizeof(high));
@@ -2683,7 +2691,402 @@ static struct {
     /* their texts, and the file of the song whose menu is open: here rather
        than on main's stack, under the song's menu over the list */
     char title_buf[MAX_PATH], above_buf[MAX_PATH], menu_file[MAX_PATH];
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    /* its songs the database hasn't among the others (load_merged()), and
+       the length of those shown, which the index's head leaves out */
+    bool merged;
+    unsigned long file_seconds;
+#endif
 } lp;
+
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+/* A playlist's songs the database hasn't, as those of a folder with a
+   database.ignore (/Playlist-Tracks), shown among the database's in the
+   file's order rather than left out: in lp.songs each with this mark for
+   its entry and its own line, and in the pool, where lp.names has its
+   title, then its artist, its path and its length (file_song_*()). Their
+   tags are read from the files once and kept beside the index, in
+   LP_DIR "/<hash>.tag", for the playlist's file as it is (tags_open()) */
+#define LP_FILE_SONG    0xfffffffeu
+#define LP_TAGS_MAGIC   0x504c5447 /* "PLTG" */
+#define LP_TAGS_VERSION 1
+
+struct lp_tags_head {
+    uint32_t magic, version;
+    uint32_t size, time;    /* of the playlist's file they are of */
+    uint32_t count;
+};
+
+/* one song's, its texts after it, without their ends */
+struct lp_tag {
+    uint32_t line;          /* its song's, LP_NO_LINE past the last */
+    uint32_t seconds;
+    uint16_t title, artist; /* their lengths */
+};
+
+static bool is_file_song(int song)
+{
+    return lp.songs[song].idx == LP_FILE_SONG;
+}
+
+static const char *file_song_artist(int song)
+{
+    const char *title = lp.pool + lp.names[song];
+    return title + strlen(title) + 1;
+}
+
+static const char *file_song_path(int song)
+{
+    const char *artist = file_song_artist(song);
+    return artist + strlen(artist) + 1;
+}
+
+static uint32_t file_song_seconds(int song)
+{
+    const char *path = file_song_path(song);
+    uint32_t seconds;
+    memcpy(&seconds, path + strlen(path) + 1, sizeof(seconds));
+    return seconds;
+}
+
+/* a shown song's for the list's speaker: its entry's, as
+   gui_synclist_song_playing() gives it, or its path's; LONG_MIN for one
+   not shown, which matches none */
+static long song_playing_id(int song)
+{
+    if (!is_file_song(song))
+        return (long)lp.songs[song].idx + 1;
+    return song < lp.count ? gui_synclist_path_id(file_song_path(song))
+                           : LONG_MIN;
+}
+
+static void tags_path(char *buf, size_t size)
+{
+    index_path(itunesdb_path_hash(lp.file), buf, size);
+    char *ext = strrchr(buf, '.');
+    if (ext)
+        strmemccpy(ext, ".tag", size - (ext - buf));
+}
+
+/* The tags of the shown songs the database hasn't, for the file as it is
+   now */
+static void tags_write(void)
+{
+    char path[MAX_PATH];
+    tags_path(path, sizeof(path));
+    static uint32_t block[512];
+    struct lp_tags_head head = {
+        .magic = LP_TAGS_MAGIC, .version = LP_TAGS_VERSION,
+        .size = file_size(lp.file), .time = file_time(lp.file),
+    };
+    for (int i = 0; i < lp.count; i++)
+        head.count += is_file_song(i);
+    mkdir(LP_DIR);
+    struct fw w;
+    bool ok = fw_open(&w, path, FW_CACHE, block, sizeof(block));
+    ok = ok && fw_put(&w, &head, sizeof(head));
+    for (int i = 0; ok && i < lp.count; i++)
+    {
+        if (!is_file_song(i))
+            continue;
+        const char *title = lp.pool + lp.names[i];
+        const char *artist = file_song_artist(i);
+        const struct lp_tag tag = {
+            .line = lp.songs[i].line, .seconds = file_song_seconds(i),
+            .title = MIN(strlen(title), 0xffff),
+            .artist = MIN(strlen(artist), 0xffff),
+        };
+        ok = fw_put(&w, &tag, sizeof(tag)) && fw_put(&w, title, tag.title)
+             && fw_put(&w, artist, tag.artist);
+    }
+    fw_close(&w, ok);
+}
+
+/* The kept tags as they're read, in the order of the songs' lines */
+static struct {
+    int fd;
+    uint32_t left;
+    struct lp_tag next;     /* line LP_NO_LINE once there's none */
+} tags;
+
+static void tags_next(void)
+{
+    if (tags.fd < 0 || tags.left == 0
+        || read(tags.fd, &tags.next, sizeof(tags.next)) != sizeof(tags.next))
+        tags.next.line = LP_NO_LINE;
+    else
+        tags.left--;
+}
+
+static void tags_close(void)
+{
+    if (tags.fd >= 0)
+        close(tags.fd);
+    tags.fd = -1;
+    tags.next.line = LP_NO_LINE;
+}
+
+/* those kept for this file, if they are for it as it is */
+static void tags_open(void)
+{
+    char path[MAX_PATH];
+    tags_path(path, sizeof(path));
+    tags.fd = open(path, O_RDONLY);
+    struct lp_tags_head head;
+    if (tags.fd < 0 || read(tags.fd, &head, sizeof(head)) != sizeof(head)
+        || head.magic != LP_TAGS_MAGIC || head.version != LP_TAGS_VERSION
+        || head.size != (uint32_t)file_size(lp.file)
+        || head.time != (uint32_t)file_time(lp.file))
+    {
+        tags_close();
+        return;
+    }
+    tags.left = head.count;
+    tags_next();
+}
+
+/* The kept tags of the song of this line into the pool at name, title and
+   artist, its length into *seconds: false if none are kept for it, or
+   they don't fit in room */
+static bool tags_take(uint32_t line, char *name, size_t room, size_t path_len,
+                      uint32_t *seconds)
+{
+    while (tags.next.line != LP_NO_LINE && tags.next.line < line)
+    {
+        if (lseek(tags.fd, tags.next.title + tags.next.artist, SEEK_CUR) < 0)
+            tags_close();
+        tags_next();
+    }
+    if (tags.next.line != line)
+        return false;
+    const size_t t = tags.next.title, a = tags.next.artist;
+    if (t + a + path_len + 3 + sizeof(*seconds) > room)
+        return false;
+    if (read(tags.fd, name, t) != (ssize_t)t
+        || read(tags.fd, name + t + 1, a) != (ssize_t)a)
+    {
+        tags_close();
+        return false;
+    }
+    name[t] = '\0';
+    name[t + 1 + a] = '\0';
+    *seconds = tags.next.seconds;
+    tags_next();
+    return true;
+}
+
+/* Read from the song's file: its title, else its file's name, and its
+   artist, into the pool at name; false if they don't fit in room */
+static bool tags_read_file(const char *path, char *name, size_t room,
+                           size_t path_len, uint32_t *seconds)
+{
+    /* not on the stack: the screen's is a menu's, 8 KB */
+    static struct mp3entry id3;
+    const int fd = open(path, O_RDONLY);
+    const bool ok = fd >= 0
+                    && get_metadata_ex(&id3, fd, path, METADATA_EXCLUDE_ID3_PATH);
+    if (fd >= 0)
+        close(fd);
+    char base[MAX_PATH];
+    const char *title = ok && id3.title && id3.title[0] ? id3.title : NULL;
+    if (!title)
+    {
+        const char *slash = strrchr(path, '/');
+        strmemccpy(base, slash ? slash + 1 : path, sizeof(base));
+        char *ext = strrchr(base, '.');
+        if (ext && ext != base)
+            *ext = '\0';
+        title = base;
+    }
+    const char *artist = !ok ? ""
+                       : id3.artist && id3.artist[0] ? id3.artist
+                       : id3.albumartist ? id3.albumartist : "";
+    const size_t t = strlen(title), a = strlen(artist);
+    if (t + a + path_len + 3 + sizeof(*seconds) > room)
+        return false;
+    memcpy(name, title, t + 1);
+    memcpy(name + t + 1, artist, a + 1);
+    *seconds = ok ? id3.length / 1000 : 0;
+    return true;
+}
+
+/* Its songs the database hasn't put among the n of the database's, in the
+   file's order, which their lines are in (lp_in_file_order()): each of
+   those where its line is, and one marked for each line between */
+static int spread(int n)
+{
+    const int lines = lp.state.lines;
+    int next = lines;
+    for (int i = n - 1; i >= 0; i--)
+    {
+        const struct lp_song song = lp.songs[i];
+        for (int j = next - 1; j > (int)song.line; j--)
+            lp.songs[j] = (struct lp_song){ .idx = LP_FILE_SONG, .line = j };
+        lp.songs[song.line] = song;
+        next = song.line;
+    }
+    for (int j = next - 1; j >= 0; j--)
+        lp.songs[j] = (struct lp_song){ .idx = LP_FILE_SONG, .line = j };
+    return lines;
+}
+
+/* The titles of the n songs spread so, read with the file's lines: the
+   database's from it, the others' from their kept tags or their files,
+   with their artists, paths and lengths; those whose files are gone left
+   out. As many as the pool has room for shown (lp.count), the others kept
+   after them. How many there are, or -1 if the file can't be read */
+static int NO_INLINE load_merged(int n, size_t pool_size)
+{
+    char dir[MAX_PATH];
+    const bool m3u = lp_playlist_dir(lp.file, dir, sizeof(dir));
+    const int fd = open_utf8(lp.file, O_RDONLY);
+    if (fd < 0)
+        return -1;
+    tags_open();
+    int fresh = 0;
+    const long start = current_tick;
+    struct tagcache_search tcs;
+    const bool search = tagcache_search(&tcs, tag_title);
+    size_t used = 0;
+    int r = 0, w = 0;
+    bool full = false;
+    char block[2 * MAX_PATH];
+    struct line_reader lines;
+    line_reader_init(&lines, fd, block, sizeof(block));
+    while (r < n && line_read(&lines))
+    {
+        if (lines.failed)
+            break;
+        char *line;
+        size_t len;
+        while (r < n && (line = line_next(&lines, &len)))
+        {
+            /* the lines of songs, as lp_index_build() counts them */
+            if (!len || line[0] == '#' || playlist_line_appledouble(line))
+                continue;
+            const struct lp_song song = lp.songs[r++];
+            if (full)
+            {
+                lp.songs[w++] = song;
+                continue;
+            }
+            char *name = lp.pool + used;
+            const size_t room = pool_size - used;
+            if (song.idx != LP_FILE_SONG)
+            {
+                /* as lp_load() has them */
+                if (room < 2)
+                {
+                    full = true;
+                    lp.count = w;
+                    lp.songs[w++] = song;
+                    continue;
+                }
+                name[0] = '\0';
+                if (search
+                    && (!tagcache_retrieve(&tcs, song.idx, tag_title, name, room)
+                        || !name[0] || !strcmp(name, UNTAGGED)))
+                {
+                    char path[MAX_PATH];
+                    name[0] = '\0';
+                    if (tagcache_retrieve(&tcs, song.idx, tag_filename,
+                                          path, sizeof(path)))
+                    {
+                        const char *base = strrchr(path, '/');
+                        strmemccpy(name, base ? base + 1 : path, room);
+                        char *ext = strrchr(name, '.');
+                        if (ext && ext != name)
+                            *ext = '\0';
+                    }
+                }
+                lp.songs[w] = song;
+                lp.names[w++] = used;
+                used += strlen(name) + 1;
+                continue;
+            }
+            char resolved[MAX_PATH];
+            const char *path = lp_song_path(line, dir, m3u, resolved,
+                                            sizeof(resolved), NULL);
+            /* gone, as deleted: not shown, nor played (clean_playlist()) */
+            if (!path || !file_exists(path))
+                continue;
+            const size_t path_len = strlen(path);
+            uint32_t seconds = 0;
+            bool got = tags_take(song.line, name, room, path_len, &seconds);
+            if (!got)
+            {
+                if (!fresh && !lp.waited)
+                {
+                    splash(0, ID2P(LANG_WAIT));
+                    lp.waited = true;
+                }
+                got = tags_read_file(path, name, room, path_len, &seconds);
+                fresh += got;
+            }
+            if (!got)
+            {
+                full = true;
+                lp.count = w;
+                lp.songs[w++] = song;
+                continue;
+            }
+            /* its path and length after its title and artist */
+            char *at = name + strlen(name) + 1;
+            at += strlen(at) + 1;
+            memcpy(at, path, path_len + 1);
+            at += path_len + 1;
+            memcpy(at, &seconds, sizeof(seconds));
+            lp.songs[w] = song;
+            lp.names[w++] = used;
+            used = at + sizeof(seconds) - lp.pool;
+            lp.file_seconds += seconds;
+        }
+        yield();
+    }
+    close(fd);
+    tags_close();
+    if (search)
+        tagcache_search_finish(&tcs);
+    if (!full)
+        lp.count = w;
+    /* those of lines the file didn't have, as one shorter since: the
+       database's kept, after the others */
+    for (; r < n; r++)
+    {
+        if (lp.songs[r].idx != LP_FILE_SONG)
+            lp.songs[w++] = lp.songs[r];
+    }
+    lp.pool_used = used;
+    lp.pool_size = pool_size;
+    if (fresh)
+    {
+        health_note("playlists: tags of %d songs outside the library read in "
+                    "%ld ms", fresh, (current_tick - start) * 1000 / HZ);
+        tags_write();
+    }
+    return w;
+}
+
+/* The index of its database's songs alone, as the others' lines count as
+   those it hasn't; through the pool's free part */
+static void index_write_merged(void)
+{
+    struct lp_song *db =
+        (struct lp_song *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 4);
+    const size_t room = lp.pool + lp.pool_size - (char *)db;
+    int count = 0;
+    for (int i = 0; i < lp.total; i++)
+    {
+        if (is_file_song(i))
+            continue;
+        if ((count + 1) * sizeof(*db) > room)
+            return; /* made again from the file when it's next read */
+        db[count++] = lp.songs[i];
+    }
+    lp.state.unmatched = lp.state.lines - count;
+    lp_index_write(lp.file, db, count, &lp.state);
+}
+#endif /* HAVE_RW_PLAYLIST_FILE_VIEW */
 
 static bool lp_load(void)
 {
@@ -2738,6 +3141,23 @@ static bool lp_load(void)
         }
     }
     lp.count = lp.total = n;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    lp.merged = false;
+    lp.file_seconds = 0;
+    if (lp.state.unmatched > 0 && !lp.library
+        && lp_in_file_order(lp.songs, n, &lp.state)
+        && lp.state.lines <= (uint32_t)max
+        /* each line where spread() puts it, within the songs' room */
+        && (n == 0 || lp.songs[n - 1].line < lp.state.lines))
+    {
+        n = load_merged(spread(n), pool_size);
+        if (n < 0)
+            return false;
+        lp.total = n;
+        lp.merged = true;
+        return true;
+    }
+#endif
 
     /* the titles, or for one without a title its file's name */
     struct tagcache_search tcs;
@@ -3020,6 +3440,10 @@ static const char *lp_initial(int row, void *data, char *buf, size_t size)
     }
     if (!is_song_row(row) || size < 5)
         return NULL;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (is_file_song(song_of(row)))
+        return NULL;
+#endif
     const ucschar_t letter =
         tagcache_initial(tag, tagcache_sort_key(lp.songs[song_of(row)].idx, tag));
     if (!letter)
@@ -3031,8 +3455,13 @@ static const char *lp_initial(int row, void *data, char *buf, size_t size)
 static bool lp_playing(int row, void *data)
 {
     (void)data;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    return is_song_row(row) && lp.from_this
+           && gui_synclist_playing() == song_playing_id(song_of(row));
+#else
     return is_song_row(row) && lp.from_this
            && gui_synclist_playing() == (long)lp.songs[song_of(row)].idx + 1;
+#endif
 }
 
 /* With Covers in Lists, a song's row as Songs has it: its artist under its
@@ -3040,6 +3469,13 @@ static bool lp_playing(int row, void *data)
 static const char *lp_subline(int row, void *data, char *buf, size_t size)
 {
     (void)data;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (is_song_row(row) && is_file_song(song_of(row)))
+    {
+        const char *artist = file_song_artist(song_of(row));
+        return artist[0] ? artist : NULL;
+    }
+#endif
     return is_song_row(row) ? tagtree_song_subline(lp.songs[song_of(row)].idx,
                                                    buf, size)
                             : NULL;
@@ -3048,6 +3484,10 @@ static const char *lp_subline(int row, void *data, char *buf, size_t size)
 static int lp_cover(int row, void *data, const fb_data **pixels)
 {
     (void)data;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (is_song_row(row) && is_file_song(song_of(row)))
+        return LIST_COVER_NOTE; /* no album of the database's */
+#endif
     return is_song_row(row) ?
            list_covers_get(tagtree_song_album(lp.songs[song_of(row)].idx), pixels)
            : LIST_COVER_NONE;
@@ -3085,6 +3525,10 @@ static void lp_before_draw(struct gui_synclist *list)
         const int row = forward ? start + shown + d : start - 1 - d;
         if (!is_song_row(row))
             continue;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+        if (is_file_song(song_of(row)))
+            continue;
+#endif
         const int album = tagtree_song_album(lp.songs[song_of(row)].idx);
         if (album >= 0)
             list_covers_ahead(album);
@@ -3104,6 +3548,14 @@ static bool NO_INLINE lp_play(int song)
     /* the song chosen is one sold with a lock on it: said, nothing changes */
     char path[MAX_PATH];
     struct tagcache_search tcs;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (is_file_song(song))
+    {
+        if (track_protected_splash(file_song_path(song)))
+            return false;
+    }
+    else
+#endif
     if (tagcache_search(&tcs, tag_filename))
     {
         const bool locked = tagcache_retrieve(&tcs, lp.songs[song].idx, tag_filename,
@@ -3124,6 +3576,11 @@ static bool NO_INLINE lp_play(int song)
         splash(0, ID2P(LANG_WAIT));
         if (!lp_write_file(lp.file, lp.songs, lp.total, &lp.state, NULL, 0))
             return false;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+        if (lp.merged)
+            index_write_merged();
+        else
+#endif
         lp_index_write(lp.file, lp.songs, lp.total, &lp.state);
         if (lp.songs[song].line == LP_NO_LINE)
             return false;
@@ -3217,6 +3674,14 @@ static void play_from_copy_instead(void)
     {
         for (int i = 0; i < lp.total && start < 0; i++)
         {
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+            if (is_file_song(i))
+            {
+                if (i < lp.count && lp_same_file(file_song_path(i), playing))
+                    start = lp.songs[i].line;
+                continue;
+            }
+#endif
             if (lp.songs[i].line != LP_NO_LINE
                 && tagcache_retrieve(&tcs, lp.songs[i].idx, tag_filename,
                                      path, sizeof(path))
@@ -3275,6 +3740,14 @@ static bool lp_remove(int song)
     }
     song_file[0] = '\0';
     struct tagcache_search tcs;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (is_file_song(song))
+    {
+        if (song < lp.count)
+            strmemccpy(song_file, file_song_path(song), sizeof(song_file));
+    }
+    else
+#endif
     if (tagcache_search(&tcs, tag_filename))
     {
         tagcache_retrieve(&tcs, lp.songs[song].idx, tag_filename, song_file,
@@ -3379,6 +3852,22 @@ static bool lp_remove(int song)
             lp.songs[i].line--;
     }
     lp.state.lines--;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (lp.merged)
+    {
+        /* the file's size changed: the tags kept for it written again, and
+           the length of those shown counted again */
+        index_write_merged();
+        lp.file_seconds = 0;
+        for (int i = 0; i < lp.count; i++)
+        {
+            if (is_file_song(i))
+                lp.file_seconds += file_song_seconds(i);
+        }
+        tags_write();
+    }
+    else
+#endif
     lp_index_write(lp.file, lp.songs, lp.total, &lp.state);
     if (from_this && song_file[0])
         remove_from_queue(song_file);
@@ -3447,8 +3936,12 @@ static const char * NO_INLINE title_above(char *buf, size_t size)
 static void lp_header_open(struct gui_synclist *list)
 {
     /* its length left out until it's made */
-    const unsigned long seconds =
+    unsigned long seconds =
         lp.state.seconds == LP_HEADER_UNKNOWN ? 0 : lp.state.seconds;
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (lp.merged && lp.state.seconds != LP_HEADER_UNKNOWN)
+        seconds += lp.file_seconds;
+#endif
     lp.header = album_header_open_playlist(list, lp.name,
                                            lp.count > 0 ? lp.total : 0,
                                            seconds, lp.state.collage,
@@ -3463,6 +3956,15 @@ static void lp_header_open(struct gui_synclist *list)
 /* the song's file, through a search whose 728 bytes are gone by the menu */
 static bool NO_INLINE lp_song_file(int song, char *path, size_t size)
 {
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+    if (is_file_song(song))
+    {
+        if (song >= lp.count)
+            return false;
+        strmemccpy(path, file_song_path(song), size);
+        return true;
+    }
+#endif
     struct tagcache_search tcs;
     if (!tagcache_search(&tcs, tag_filename))
         return false;
@@ -3530,7 +4032,7 @@ int lp_view(const char *file, int *selection)
        database.ignore: this screen shows only the database's, so the
        caller shows the file's lines instead (playlist_viewer_ex()), all of
        them, as they play. Not On-The-Go, whose rows are its own */
-    if (!lp.otg && lp.state.unmatched > 0)
+    if (!lp.otg && lp.state.unmatched > 0 && !lp.merged)
     {
         if (!was_wide)
             menu_set_wide(false);
@@ -3587,7 +4089,11 @@ int lp_view(const char *file, int *selection)
         const long playing = gui_synclist_song_playing();
         for (int i = 0; i < lp.count; i++)
         {
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+            if (song_playing_id(i) == playing)
+#else
             if ((long)lp.songs[i].idx + 1 == playing)
+#endif
             {
                 sel = i;
                 break;
@@ -3642,7 +4148,11 @@ int lp_view(const char *file, int *selection)
         if (action == ACTION_LIST_PLAYPAUSE && !remote && lp.count > 0
             && is_song_row(gui_synclist_get_sel_pos(&list))
             && !(playing_from(lp.file) && gui_synclist_song_playing()
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+                 == song_playing_id(song_of(gui_synclist_get_sel_pos(&list)))))
+#else
                  == (long)lp.songs[song_of(gui_synclist_get_sel_pos(&list))].idx + 1))
+#endif
             action = ACTION_STD_OK;
         if (gui_synclist_do_button(&list, &action))
             continue;
@@ -3688,7 +4198,11 @@ int lp_view(const char *file, int *selection)
                 /* the song playing, of this list: to it, paused or not */
                 lp.from_this = playing_from(lp.file);
                 if (lp.from_this && gui_synclist_song_playing()
+#ifdef HAVE_RW_PLAYLIST_FILE_VIEW
+                                    == song_playing_id(song_of(row)))
+#else
                                     == (long)lp.songs[song_of(row)].idx + 1)
+#endif
                 {
                     ret = PLAYLIST_VIEWER_OK;
                     break;
