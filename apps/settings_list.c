@@ -3063,7 +3063,12 @@ const struct settings_list settings[] = {
                 formatter_time_unit_0_is_off, getlang_time_unit_0_is_off, NULL),
     /* on: the covers go by at their full speed, as the codec takes the
        CPU from them while it plays */
-    OFFON_SETTING(0, coverflow_pause, LANG_COVER_FLOW_PAUSE, true,
+    OFFON_SETTING(0, coverflow_pause, LANG_COVER_FLOW_PAUSE,
+#ifdef HAVE_RW_COVER_FLOW_PLAYS_ON
+                  false,
+#else
+                  true,
+#endif
                   "cover flow pause", NULL),
     /* on: Search greys the letters no name goes on with, and the wheel goes
        past them; off, a plain row of letters */

@@ -322,6 +322,11 @@
    computer carry them there */
 #define HAVE_RW_VORBIS_LYRICS
 
+/* Cover Flow keeps the music playing as it opens, by default: the Video
+   pauses it for the CPU, which the S5L8702 has to spare for both
+   (Settings > Playback > Pause in Cover Flow sets it) */
+#define HAVE_RW_COVER_FLOW_PLAYS_ON
+
 /* Cover Flow's turned covers with their top edge smoothed, a pixel of each
    column blended into the background (apps/plugins/pictureflow) */
 #define HAVE_RW_PF_EDGE_AA
