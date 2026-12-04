@@ -4624,6 +4624,24 @@ static void render_column(const struct slide_cols *s, PFreal xs, pix_t *col,
             p += dy;
         }
     }
+#ifdef HAVE_RW_PF_EDGE_AA
+    /* The bottom edge, smoothed as the top: the last row drawn of the slide
+       reaches past its bottom by (p - plim) / dy of a row, where a turned
+       slide's bottom went down in whole rows. That much of the row is what
+       is under the slide, the reflection's first row (the same texel, at
+       reftab[0]) or the background, so the texel is faded by both shares of
+       its alpha. Only where the slide ended, not the screen; a flat slide's
+       bottom falls on a row, as p == plim. */
+    if (plim == sh * PFREAL_ONE && p > plim && pixel != from
+        && (!s->reflect || p < plim2))
+    {
+        const unsigned past = ((unsigned)(p - plim) << 8) / (unsigned)dy;
+        const unsigned under = s->reflect ? s->reftab[0] : 0;
+        const unsigned a = (alpha * (256 - past) + under * past) >> 8;
+        const pix_t c = ptr[((unsigned)(p - dy)) >> PFREAL_SHIFT];
+        pixel[-STRIP_STEP] = light ? FADED_LIGHT(c, a) : fade_color(c, a);
+    }
+#endif
     if (light) {
         while (p < plim2) {
             int ty = (((unsigned)p) >> PFREAL_SHIFT) - sh;
