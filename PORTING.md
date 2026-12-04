@@ -349,4 +349,36 @@ Rückweg:
   unter 250 Byte UTF-8 bleibt.
 - Update auf `8e537b4897` (2026-12-04, mit OK): Zip-Dateien über `.rockbox` kopiert, ohne
   zu löschen; Datenbank und Cover-Caches blieben, alle 750 Dateien per SHA-1 geprüft.
+- Zweite Runde Nachbesserungen (2026-12-04), installiert als `283bfb7dac`:
+  - **Write-Behind über USB** (`USB_WRITE_BEHIND`, `16f735e0ad`): Ring aus 16 × 24 KB
+    (384 KB RAM), Schreib-Thread mit 1 KB Stack (Schreibpfad ca. 400 Byte laut
+    `-fstack-usage`), Thread-Slots wie beim Video. Gemessen am Gerät mit 1,31 GB Zufallsdaten
+    (1 Datei 1 GB, 20 × 5–12 MB, 2000 × bis 70 KB), `cp` + `sync` + Auswerfen:
+    **7,35 MB/s vorher, 9,09 MB/s mit Write-Behind** (+24 %). Beide Male alle 2022 Dateien
+    nach Ab- und Anstecken per SHA-1 identisch, kein Schreibfehler im `health.log`.
+  - Cover Flow: auch die Unterkante geneigter Cover (Übergang zur Spiegelung) geglättet
+    (`9736bdd25d`): ![Unterkante](docs/ipod6g-screenshots/24-cover-flow-bottom-edge-aa-zoom.png)
+  - Cover Flow pausiert die Musik nicht mehr beim Öffnen (`HAVE_RW_COVER_FLOW_PLAYS_ON`,
+    Standard von *Settings > Playback > Pause in Cover Flow* aus; die Einstellung bleibt).
+  - Playlists ohne „Unsynced“-Ordner (`37ebf8cb83`): ohne iTunes ist nichts synchronisiert,
+    alle Playlists stehen oben, mit On-The-Go, New Playlist und New Folder.
+  - Playlists mit Songs außerhalb der Bibliothek (`HAVE_RW_PLAYLIST_FILE_VIEW`, `283bfb7dac`):
+    Crates Playlists verweisen großteils auf `/Playlist-Tracks` (per `database.ignore` nicht
+    in der Datenbank). RockWheels Playlist-Ansicht zeigt nur Datenbank-Songs, daher „0 songs“
+    (Index am Gerät: Chill 217 Zeilen, 0 gefunden). Solche Playlists öffnen jetzt in Rockbox'
+    dateibasierter Ansicht mit allen Zeilen; die Zeile zählt alle Songs. Indexversion 7,
+    daher beim ersten Start neu aufgebaut. Offen als möglicher nächster Schritt: Songs
+    außerhalb der Datenbank in RockWheels eigener Ansicht (mit Kopf und Cover).
+    ![Playlists](docs/ipod6g-screenshots/26-playlists-outside-library.png)
+  - Lautstärke (`7f12fda7d8`): Die Festpunkte des Lautstärkebalkens alle 5 % waren die des
+    WM8758 (Video, −90…0 dB), die Stufen dazwischen von der Kurve des CS42L55 (−60…+12 dB).
+    Beim Hochdrehen sackte die Lautstärke an jedem Festpunkt um bis zu 18 dB ab. Eigene
+    Tabelle für den CS42L55, jetzt monoton. Ob die gefühlte Verzögerung damit auch weg ist,
+    steht am Gerät noch aus.
+  - Pop-ups (`ed70a11847`, `HAVE_RW_SPLASH_PLAQUE`): Classic und Modern zeigen Meldungen auf
+    einer dunklen, abgerundeten Plakette statt im weißen Kasten.
+    ![Plakette](docs/ipod6g-screenshots/25-splash-plaque.png)
+  - Hinweis: RockWheel entfernt beim Indizieren Zeilen aus Playlists, deren Datei fehlt
+    (`clean_playlist()`), am Gerät betrifft das `Electronic.m3u8` (`/<HDD0>/…`) und
+    `OnTheGo.m3u8` (Drake, „Feel No Ways“).
 
