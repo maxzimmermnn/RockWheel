@@ -2273,6 +2273,15 @@ static void library_letters_progress(int done, int total)
     library_update_forward(UPDATE_STEP_LETTERS, done, total);
 }
 
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+/* the covers of playlists' songs outside the library, of albums */
+static void library_playlist_covers_progress(int done, int total)
+{
+    library_update_count(UPDATE_COUNT_ALBUMS, done, total);
+    library_update_forward(UPDATE_STEP_COVERS, done, total);
+}
+#endif
+
 /* library_work_shown()'s: and the UI going on, for the hang catcher */
 static void library_work_progress(int done, int total)
 {
@@ -2627,7 +2636,11 @@ static void photos_making(void)
    at the end of the screen, of those that ran, if they took a second or
    more */
 enum { STEP_ALBUMS, STEP_YEARS, STEP_ROW_COVERS, STEP_SONGS, STEP_LETTERS,
-       STEP_PLAYLISTS, STEP_CARS, STEPS };
+       STEP_PLAYLISTS, STEP_CARS,
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+       STEP_PLAYLIST_COVERS,
+#endif
+       STEPS };
 static long step_ticks[STEPS];
 static bool step_ran[STEPS];
 static long step_start;
@@ -2636,7 +2649,10 @@ static unsigned long step_fat[STEPS], step_fat_us[STEPS];
 static unsigned long step_fat_at, step_fat_us_at;
 static const char * const step_names[STEPS] = {
     "albums", "years", "row covers", "songs", "letters", "playlists",
-    "newer cars"
+    "newer cars",
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+    "playlist covers",
+#endif
 };
 
 static void step_begin(void)
@@ -2923,6 +2939,19 @@ static bool library_update_screen(const char *words)
         /* noted only where it took long: it runs after every screen */
         if (current_tick - step_start >= HZ)
             step_end(STEP_PLAYLISTS);
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+        /* the covers of their songs outside the library, as the library's
+           are made above, rather than as a playlist opens */
+        if (!held_event)
+        {
+            step_begin();
+            lp_covers_all(library_playlists_go_on,
+                          library_playlist_covers_progress);
+            library_update_count(UPDATE_COUNT_NONE, 0, 0);
+            if (current_tick - step_start >= HZ)
+                step_end(STEP_PLAYLIST_COVERS);
+        }
+#endif
         /* With Car's iPhone Mode, the songs and playlists an iAP2 car is sent,
            by the database and the playlists' indexes as they are now: read
            from its copy, or made here and the copy written, and never as a

@@ -2750,6 +2750,10 @@ static struct {
     int cover_count, cover_todo;
     /* the rows last drawn, whose covers are made first */
     int cover_first, cover_rows;
+    /* load_covers() looked: what it found is all there is to make */
+    bool cover_ready;
+    /* Updating Library's pass (lp_covers_all()): no header to show */
+    bool covers_pass;
     /* those made since it opened, and how long they took */
     int covers_made;
     long covers_ticks, cover_most;
@@ -2766,7 +2770,7 @@ static struct {
    LP_DIR "/<hash>.tag", for the playlist's file as it is (tags_open()) */
 #define LP_FILE_SONG    0xfffffffeu
 #define LP_TAGS_MAGIC   0x504c5447 /* "PLTG" */
-#define LP_TAGS_VERSION 5
+#define LP_TAGS_VERSION 6
 
 struct lp_tags_head {
     uint32_t magic, version;
@@ -2776,6 +2780,9 @@ struct lp_tags_head {
     /* the covers its row's tile is made of, by their slots (load_covers()) */
     uint32_t slot_count;
     int32_t slots[LP_COLLAGE];
+    /* all its covers are made, of the covers kept of this id: none for
+       Updating Library to make (lp_covers_all()); 0 for not */
+    uint32_t covers_id;
 };
 
 /* one song's, its texts after it, without their ends */
@@ -2857,6 +2864,7 @@ static void tags_path(char *buf, size_t size)
 
 #ifdef HAVE_RW_PLAYLIST_FILE_COVERS
 static bool collage_slots(int32_t *slots, int *n);
+static uint32_t covers_complete(void);
 #endif
 
 /* The tags of the shown songs the database hasn't, for the file as it is
@@ -2883,6 +2891,7 @@ static void tags_write(void)
     int n;
     if (collage_slots(lp.tag_slots, &n))
         lp.tag_slot_count = n;
+    head.covers_id = covers_complete();
 #endif
     head.slot_count = lp.tag_slot_count;
     memcpy(head.slots, lp.tag_slots, sizeof(head.slots));
@@ -3271,7 +3280,7 @@ static void index_write_merged(void)
    COVERS_KEY; a picture that can't be decoded, as a PNG or a progressive
    JPEG, kept there as such, to show its "?" (cover_caution.h) */
 #define COVERS_MAGIC    0x504c434b /* "PLCK" */
-#define COVERS_VERSION  3
+#define COVERS_VERSION  4
 /* kept as large as a header's cover (album_header.c), shown in the rows as
    small as theirs */
 #define COVER_BIG       60
@@ -3286,6 +3295,8 @@ static void index_write_merged(void)
 
 struct covers_head {
     uint32_t magic, version, side, count;
+    uint32_t id;            /* made anew with another: a playlist's tags say
+                               their covers are all of the one of this id */
 };
 
 struct covers_entry {
@@ -3317,8 +3328,10 @@ static void NO_INLINE load_covers(void)
     lp.covers_made = 0;
     lp.covers_ticks = lp.cover_most = 0;
     lp.cover = NULL;
+    lp.cover_ready = false;
     if (!list_covers_wanted())
         return;
+    lp.cover_ready = true;
     char *const end = lp.pool + lp.pool_size;
     char *const free_start =
         (char *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 8);
@@ -3398,6 +3411,36 @@ static void NO_INLINE load_covers(void)
         lp.cover_todo += cover[k].state == COVER_TODO;
 }
 
+static uint32_t covers_new_id(void)
+{
+    return ((uint32_t)current_tick * 2654435761u ^ (uint32_t)rand() << 7) | 1;
+}
+
+/* The id of the covers kept, made with none if there are none, 0 if they
+   can't be */
+static uint32_t covers_key_id(void)
+{
+    struct covers_head head;
+    int fd = open(COVERS_KEY, O_RDONLY);
+    bool valid = fd >= 0 && read(fd, &head, sizeof(head)) == sizeof(head)
+                 && head.magic == COVERS_MAGIC && head.version == COVERS_VERSION
+                 && head.side == COVER_BIG && head.id != 0;
+    if (fd >= 0)
+        close(fd);
+    if (valid)
+        return head.id;
+    mkdir(LP_DIR);
+    remove(COVERS_PIX);
+    head = (struct covers_head){ .magic = COVERS_MAGIC,
+                                 .version = COVERS_VERSION,
+                                 .side = COVER_BIG, .id = covers_new_id() };
+    fd = open(COVERS_KEY, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    valid = fd >= 0 && write(fd, &head, sizeof(head)) == sizeof(head);
+    if (fd >= 0)
+        close(fd);
+    return valid ? head.id : 0;
+}
+
 /* An album's cover made, or none, kept for every playlist: its slot, or
    COVER_BAD */
 static int32_t covers_keep(uint64_t album, const fb_data *pixels)
@@ -3415,7 +3458,7 @@ static int32_t covers_keep(uint64_t album, const fb_data *pixels)
            is never sought past its end (file.c) */
         head = (struct covers_head){ .magic = COVERS_MAGIC,
                                      .version = COVERS_VERSION,
-                                     .side = COVER_BIG };
+                                     .side = COVER_BIG, .id = covers_new_id() };
         remove(COVERS_PIX);
         if (ftruncate(fd, 0) < 0 || lseek(fd, 0, SEEK_SET) < 0
             || write(fd, &head, sizeof(head)) != sizeof(head))
@@ -3558,6 +3601,20 @@ static bool collage_slots(int32_t *slots, int *n)
     return true;
 }
 
+/* all the covers of the songs shown are made, or can't be: the id of the
+   covers kept, else 0 */
+static uint32_t covers_complete(void)
+{
+    if (!lp.cover_ready || lp.cover_todo > 0)
+        return 0;
+    for (int c = 0; c < lp.cover_count; c++)
+    {
+        if (lp.cover[c].state == COVER_TODO || lp.cover[c].state == COVER_LATER)
+            return 0;
+    }
+    return covers_key_id();
+}
+
 static void tags_write(void);
 
 /* Without a cover of the database's, the header's collage of theirs, once
@@ -3575,7 +3632,7 @@ static void file_collage(void)
         tags_write();
         rows_put(lp.file, lp.state.lines - lp.state.unmatched, &lp.state);
     }
-    if (n == 0 || lp.state.collage[0] >= 0)
+    if (n == 0 || lp.state.collage[0] >= 0 || lp.covers_pass)
         return;
     fb_data *big = (fb_data *)ALIGN_UP((uintptr_t)(lp.pool + lp.pool_used), 8);
     if ((char *)(big + n * BIG_PIXELS) > lp.pool + lp.pool_size)
@@ -3642,9 +3699,13 @@ static bool covers_work(void)
     if (of_collage)
         file_collage();
     if (lp.cover_todo == 0)
+    {
         health_note("playlists: %d covers outside the library made in %ld ms "
                     "(the most %ld ms)", lp.covers_made,
                     lp.covers_ticks * 1000 / HZ, lp.cover_most * 1000 / HZ);
+        /* none left for Updating Library */
+        tags_write();
+    }
     return true;
 }
 
@@ -3763,6 +3824,125 @@ int lp_rows_file_collage(const int *slots, int n, const fb_data **pixels)
     *pixels = tiles[t].pixels;
     return LIST_COVER_PIXELS;
 }
+
+static bool lp_load(void);
+
+/* Updating Library's pass over the catalogue: first counting the covers
+   to make, then making them */
+static struct {
+    bool counting;
+    int done, total;
+    uint32_t id;
+    bool (*go_on)(void);
+    void (*progress)(int done, int total);
+} cpass;
+
+/* One playlist's: its tags read and its covers made, its tile with them;
+   false if it was stopped */
+static bool covers_playlist(const char *file)
+{
+    struct lp_state state;
+    if (lp_index_read(file, NULL, 0, &state) < 0 || state.unmatched == 0)
+        return true;
+    struct lp_tags_head head;
+    if (tags_head(file, &head) && head.covers_id == cpass.id)
+        return true;
+    tidy_copy(lp.file, sizeof(lp.file), file);
+    lp.library = itunesdb_own_playlist(lp.file);
+    lp.otg = lp_same_file(lp.file, OTG_FILE);
+    lp.waited = true; /* Updating Library shows */
+    if (lp.otg || !lp_load() || !lp.merged || !lp.cover_ready)
+        return true;
+    if (cpass.counting && lp.cover_todo > 0)
+    {
+        cpass.total += lp.cover_todo;
+        return true;
+    }
+    lp.cover_first = lp.cover_rows = 0;
+    while (lp.cover_todo > 0)
+    {
+        if (!cpass.go_on())
+            return false;
+        if (!covers_work())
+            break;
+        cpass.done++;
+        cpass.progress(cpass.done, MAX(cpass.total, cpass.done));
+    }
+    /* the tile with them, and its tags known whole */
+    file_collage();
+    if (covers_complete())
+        tags_write();
+    return true;
+}
+
+static bool covers_folder(char *path, size_t len, int depth)
+{
+    DIR *dir = opendir(path);
+    if (!dir)
+        return true;
+    bool go = true;
+    struct dirent *e;
+    while (go && (e = readdir(dir)))
+    {
+        if (e->d_name[0] == '.')
+            continue;
+        const bool is_dir = dir_get_info(dir, e).attribute & ATTR_DIRECTORY;
+        if ((size_t)snprintf(path + len, MAX_PATH - len, "/%s", e->d_name)
+            >= MAX_PATH - len)
+        {
+            path[len] = '\0';
+            continue;
+        }
+        const char *ext = strrchr(e->d_name, '.');
+        if (is_dir)
+        {
+            if (depth < 8)
+                go = covers_folder(path, strlen(path), depth + 1);
+        }
+        else if (ext && (!strcasecmp(ext, ".m3u8") || !strcasecmp(ext, ".m3u")))
+            go = covers_playlist(path) && cpass.go_on();
+        path[len] = '\0';
+    }
+    closedir(dir);
+    return go;
+}
+
+void lp_covers_all(bool (*go_on)(void), void (*progress)(int done, int total))
+{
+    static char path[MAX_PATH];
+    if (!database_in_ram() || !list_covers_wanted()
+        || !catalog_directory_name(path, sizeof(path)))
+        return;
+    cpass.id = covers_key_id();
+    if (!cpass.id)
+        return;
+    cpass.go_on = go_on;
+    cpass.progress = progress;
+    cpass.done = cpass.total = 0;
+    lp.covers_pass = true;
+    const long start = current_tick;
+    size_t len = strlen(path);
+    while (len > 1 && path[len - 1] == '/')
+        path[--len] = '\0';
+    cpass.counting = true;
+    bool go = covers_folder(path, len, 0);
+    path[len] = '\0';
+    if (go && cpass.total > 0)
+    {
+        progress(0, cpass.total);
+        cpass.counting = false;
+        cpu_boost(true);
+        covers_folder(path, len, 0);
+        cpu_boost(false);
+        health_note("playlists: Updating Library made %d covers outside the "
+                    "library in %ld ms", cpass.done,
+                    (current_tick - start) * 1000 / HZ);
+    }
+    lp.covers_pass = false;
+    /* the screen's memory taken anew when one opens */
+    lp.cover = NULL;
+    lp.cover_count = lp.cover_todo = 0;
+}
 #endif /* HAVE_RW_PLAYLIST_FILE_COVERS */
 #endif /* HAVE_RW_PLAYLIST_FILE_VIEW */
 
@@ -3827,6 +4007,7 @@ static bool lp_load(void)
     /* those of the pool as it was are gone */
     lp.cover = NULL;
     lp.cover_count = lp.cover_todo = 0;
+    lp.cover_ready = false;
 #endif
     if (lp.state.unmatched > 0 && !lp.library
         && lp_in_file_order(lp.songs, n, &lp.state)

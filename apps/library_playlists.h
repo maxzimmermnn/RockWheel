@@ -135,6 +135,12 @@ int lp_insert_playlist(const char *file, int position, bool queue,
    one made from its file: before the menu, on Updating Library, for as long
    as go_on says */
 void lp_index_all(bool (*go_on)(void));
+#ifdef HAVE_RW_PLAYLIST_FILE_COVERS
+/* After it, Updating Library's: the tags and covers of the playlists' songs
+   outside the library read and made, as their screens would as they open,
+   with progress(done, total) of the albums; until go_on() says to stop */
+void lp_covers_all(bool (*go_on)(void), void (*progress)(int done, int total));
+#endif
 /* At boot, before anything reads or moves them: the playlists in the
    catalogue's folder as a cut left them (fw_recover()), only if a reading of
    its folders finds something left */
