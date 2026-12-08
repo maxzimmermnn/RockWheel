@@ -8960,12 +8960,13 @@ static off_t image_size_kept(const char *path)
     return size;
 }
 
-/** Covers the core's decoder can't read, a PNG or a progressive JPEG, aren't
-    made: they decode whole, and on the iPod one of 1000 by 1000 took 8 s, or
-    13 s for a PNG, against 1.5 s for a standard JPEG, and one of 600 by 600
-    still 3.5 s or 5 s. A library of a thousand albums would have taken an
-    hour. Their songs are known by why, and Updating Library says how many
-    albums have one, to be saved as a standard JPEG. **/
+/** Covers the core's decoder can't read aren't made: a PNG, which would
+    decode whole (13 s on the iPod for one of 1000 by 1000, against 1.5 s for
+    a standard JPEG), or a progressive JPEG it turns down. It reads those at
+    1/8, 1/4 or 1/2 of their size since 2026-12 (jpeg_load.c), so that only
+    a damaged one or one too large for its buffer is left. Their songs are
+    known by why, and Updating Library says how many albums have one, to be
+    saved as a standard JPEG. **/
 static int covers_unshown;
 
 /* why a picture at pos of the file isn't decoded, by its header: a PNG, a
