@@ -63,4 +63,31 @@ void health_flush(void);
    iPod's */
 void health_usb_ended(void);
 
+#ifdef HAVE_RW_BOOT_TIMES
+/* The boot's parts, in their order: each mark is the tick its part ended
+   at, from the kernel's start. Marked once each, the first time; a part
+   not reached stays unmarked and is left out of the line. */
+enum health_boot_part
+{
+    BOOT_MOUNTED,       /* storage up and the volume mounted */
+    BOOT_SETTINGS,      /* settings loaded */
+    BOOT_DIRCACHE_INIT, /* the dircache's build started (or loaded) */
+    BOOT_TAGCACHE_INIT, /* the database's thread up */
+    BOOT_AUDIO,         /* playlist and audio up */
+    BOOT_INIT,          /* init() done, the theme loaded */
+    BOOT_DIRCACHE,      /* the dircache's build waited for (root_menu()) */
+    BOOT_DATABASE,      /* the database in memory waited for */
+    BOOT_FREE_COUNT,    /* the free clusters counted again, if owed */
+    BOOT_LIBRARY,       /* the library's check and Updating Library */
+    BOOT_MENU,          /* the first screen about to show */
+    BOOT_PARTS
+};
+void health_boot_mark(enum health_boot_part part);
+/* the line of the marks so far, once: as the first screen shows */
+void health_boot_note(void);
+#else
+#define health_boot_mark(part) do { } while (0)
+#define health_boot_note() do { } while (0)
+#endif
+
 #endif

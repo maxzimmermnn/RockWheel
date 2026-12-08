@@ -867,3 +867,59 @@ void health_flush(void)
     memmove(notes, notes + len, notes_len);
     notes_lost -= lost;
 }
+
+#ifdef HAVE_RW_BOOT_TIMES
+/* the tick each part of the boot ended at, 0 for one not reached: the
+   kernel's tick is 0 as it starts, so none ends at 0 */
+static long boot_marks[BOOT_PARTS];
+static bool boot_noted;
+
+void health_boot_mark(enum health_boot_part part)
+{
+    if (part < BOOT_PARTS && !boot_marks[part])
+        boot_marks[part] = current_tick ? current_tick : 1;
+}
+
+void health_boot_note(void)
+{
+    static const char * const names[BOOT_PARTS] = {
+        [BOOT_MOUNTED]       = "mount",
+        [BOOT_SETTINGS]      = "settings",
+        [BOOT_DIRCACHE_INIT] = "dircache start",
+        [BOOT_TAGCACHE_INIT] = "database start",
+        [BOOT_AUDIO]         = "audio",
+        [BOOT_INIT]          = "theme",
+        [BOOT_DIRCACHE]      = "dircache wait",
+        [BOOT_DATABASE]      = "database wait",
+        [BOOT_FREE_COUNT]    = "free count",
+        [BOOT_LIBRARY]       = "library",
+        [BOOT_MENU]          = "menu",
+    };
+    if (boot_noted)
+        return;
+    boot_noted = true;
+    health_boot_mark(BOOT_MENU);
+    char line[NOTE_MAX - 16];
+    int len = snprintf(line, sizeof(line), "boot: menu at %ld ms;",
+                       boot_marks[BOOT_MENU] * (1000 / HZ));
+    long last = 0;
+    for (int i = 0; i < BOOT_PARTS && len < (int)sizeof(line); i++)
+    {
+        if (!boot_marks[i])
+            continue;
+        len += snprintf(line + len, sizeof(line) - len, " %s %ld",
+                        names[i], (boot_marks[i] - last) * (1000 / HZ));
+        last = boot_marks[i];
+    }
+#ifdef HAVE_DIRCACHE
+    struct dircache_info info;
+    dircache_get_info(&info);
+    if (len < (int)sizeof(line))
+        snprintf(line + len, sizeof(line) - len,
+                 "; dircache %u entries, %lu KB, built in %ld ms",
+                 info.entry_count, (unsigned long)(info.size / 1024),
+                 info.build_ticks * (1000 / HZ));
+#endif
+    health_note("%s", line);
+}
+#endif /* HAVE_RW_BOOT_TIMES */

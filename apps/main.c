@@ -83,6 +83,7 @@
 #include "skin_engine/skin_engine.h"
 #include "statusbar-skinned.h"
 #include "bootchart.h"
+#include "health_log.h"
 #include "logdiskf.h"
 #include "bootdata.h"
 #if defined(HAVE_DEVICEDATA)
@@ -783,9 +784,11 @@ static void init(void)
     pcm_init();
     dsp_init();
 
+    health_boot_mark(BOOT_MOUNTED);
     CHART(">settings_load");
     settings_load();
     CHART("<settings_load");
+    health_boot_mark(BOOT_SETTINGS);
 #ifdef HAVE_TAGCACHE
     itunesdb_files_boot();
     /* before USB can read the description */
@@ -840,11 +843,13 @@ static void init(void)
     CHART(">init_dircache(false)");
     init_dircache(false);
     CHART("<init_dircache(false)");
+    health_boot_mark(BOOT_DIRCACHE_INIT);
 #endif
 #ifdef HAVE_TAGCACHE
     CHART(">init_tagcache");
     init_tagcache();
     CHART("<init_tagcache");
+    health_boot_mark(BOOT_TAGCACHE_INIT);
 #endif
 
 #ifdef HAVE_EEPROM_SETTINGS
@@ -866,6 +871,7 @@ static void init(void)
     CHART(">audio_init");
     audio_init();
     CHART("<audio_init");
+    health_boot_mark(BOOT_AUDIO);
     talk_announce_voice_invalid(); /* notify user w/ voice prompt if voice file invalid */
 
 #ifdef HAVE_WIFI
@@ -895,6 +901,7 @@ static void init(void)
     CHART("<settings_apply_skins");
     settings_apply_skins();
     CHART(">settings_apply_skins");
+    health_boot_mark(BOOT_INIT);
 }
 
 #ifdef CPU_PP

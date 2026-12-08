@@ -3192,10 +3192,12 @@ void root_menu(void)
        "Loading..." for it. */
     dircache_wait();
 #endif
+    health_boot_mark(BOOT_DIRCACHE);
     bool usb_checked = false;
 #ifdef HAVE_TC_RAMCACHE
     usb_checked = database_ram_wait();
 #endif
+    health_boot_mark(BOOT_DATABASE);
 #ifdef HAVE_TAGCACHE
     /* the free space counted again, if that's owed, before the check, whose
        room goes by it; after an import the boot began (tagcache_init()),
@@ -3205,6 +3207,7 @@ void root_menu(void)
     if (tagcache_get_import(&import_done, &import_total)
         == TAGCACHE_IMPORT_NONE)
         usb_checked |= library_free_recount();
+    health_boot_mark(BOOT_FREE_COUNT);
     /* the songs outside Finder's folder, as after USB: the check there was
        lost to a reset or a switch off right after it, and the songs copied
        waited for the next connection. Not again after one that USB, come
@@ -3212,6 +3215,7 @@ void root_menu(void)
     if (!usb_checked)
         tagcache_check_sync();
     show_library_update();
+    health_boot_mark(BOOT_LIBRARY);
     /* which of the playlists are synced, if USB or a switch off held during
        Updating Library left it before it read them: by the list as it is */
     if (!ip_synced_loaded())
@@ -3241,6 +3245,7 @@ void root_menu(void)
        went out under the logo, and with Keep Picture Off the panel slept
        before the first screen was drawn */
     backlight_keep_on(false);
+    health_boot_note();
     /* with no settings yet, the language is asked for first, as on a stock iPod */
     if (settings_first_start())
         language_screen();

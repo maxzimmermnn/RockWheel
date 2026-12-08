@@ -359,4 +359,8 @@
    once a car or dock over USB was used (usbstack/usb_iap.c) or with a voice
    file; a thread that can't be made costs playback, Cover Flow or USB */
 #define TARGET_EXTRA_THREADS 4
+
+/* a line in health.log at each boot with the time each part of it took,
+   from the kernel's start to the main menu (apps/health_log.c) */
+#define HAVE_RW_BOOT_TIMES
 #endif /* !BOOTLOADER */
