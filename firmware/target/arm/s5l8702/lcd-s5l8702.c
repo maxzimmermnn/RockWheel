@@ -406,6 +406,21 @@ static void displaylcd_wait_dma(void)
 }
 
 #ifdef HAVE_LCD_TINT
+/* A pixel's green and blue, its low 11 bits, as tint warms them: made again
+   as the tint changes, under lcd_mutex. Two multiplies and the shifts of
+   each pixel, 4-17 ms a whole screen at 216 and 54 MHz, are one load. */
+static uint16_t tint_low[1 << 11] CACHEALIGN_ATTR;
+static unsigned int tint_low_of; /* the tint it's made for, 0 for none */
+
+static void tint_low_make(unsigned int tint)
+{
+    const unsigned int green = (tint >> 8) & 0xff, blue = tint & 0xff;
+    for (unsigned int px = 0; px < ARRAYLEN(tint_low); px++)
+        tint_low[px] = ((((px >> 5) & 0x3f) * green >> 8) << 5)
+                       | ((px & 0x1f) * blue >> 8);
+    tint_low_of = tint;
+}
+
 /* count pixels from src to dst warmed by tint (lcd_set_tint()), as
    lcd_tint_pixel() warms one: green and blue scaled, red as it is */
 static void copy_tinted(uint16_t *dst, const fb_data *src, int count,
@@ -413,13 +428,21 @@ static void copy_tinted(uint16_t *dst, const fb_data *src, int count,
 static void copy_tinted(uint16_t *dst, const fb_data *src, int count,
                         unsigned int tint)
 {
-    const unsigned int green = (tint >> 8) & 0xff, blue = tint & 0xff;
-    while (count-- > 0)
+    if (tint != tint_low_of)
+        tint_low_make(tint);
+    const uint16_t *low = tint_low;
+    for (; count >= 2; count -= 2)
     {
-        const unsigned int px = *src++;
-        *dst++ = (px & 0xf800)
-                 | ((((px >> 5) & 0x3f) * green >> 8) << 5)
-                 | ((px & 0x1f) * blue >> 8);
+        const unsigned int a = src[0], b = src[1];
+        src += 2;
+        dst[0] = (a & 0xf800) | low[a & 0x7ff];
+        dst[1] = (b & 0xf800) | low[b & 0x7ff];
+        dst += 2;
+    }
+    if (count > 0)
+    {
+        const unsigned int a = *src;
+        *dst = (a & 0xf800) | low[a & 0x7ff];
     }
 }
 #endif
