@@ -9,7 +9,7 @@
 | 2 | Baseline-Builds | fertig: alle drei Builds laufen |
 | 3 | Port | fertig, Write-Behind (Schritt 11) inklusive |
 | 4 | Tests im Simulator, Review | fertig (Review-Fixes eingearbeitet, fstest 4096 bestanden) |
-| 5 | Gerät | läuft; alle Tests am Gerät bestanden (2026-12-04) |
+| 5 | Gerät | läuft; alle Tests am Gerät bestanden (2026-12-04); Performance-Durchgang 2026-12-08 noch nicht am Gerät |
 
 Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
 steht unter "Testergebnisse".
@@ -460,3 +460,104 @@ Rückweg:
     (`clean_playlist()`), am Gerät betrifft das `Electronic.m3u8` (`/<HDD0>/…`) und
     `OnTheGo.m3u8` (Drake, „Feel No Ways“).
 
+
+## Performance-Durchgang (2026-12-08)
+
+Auftrag: die ganze Firmware nach Performance-Gewinnen durchsuchen, Schwerpunkt Start und
+Dateiscan; dazu prüfen, was in `upstream` (RockWheel) und Rockbox-Mainline Neues kam.
+Nichts auf das Gerät geschrieben, nichts gepusht.
+
+### Ausgangslage (Gerät, `device-logs-2026-12-04`)
+
+- Erster Aufbau: Scan 34,3 s für 4075 Songs; Schritt „covers“ 165 s, davon 4088
+  Bild-Summen in 26,9 s (nur 332 verschiedene Bilder, 3740 bekannt) und 332 Decodes in
+  66,7 s. Rund 71 s des Schritts sind in keiner Messung enthalten.
+- FAT-Neuzählung 3,04 s, nur beim ersten Start einer neuen Firmware.
+- Bei jedem Start: „library check: no fingerprint (a path too long)“, die Prüfung der
+  Bibliothek lief also immer ganz.
+- Nach USB: „files the dircache had no room for“.
+- 22 % der Cover in `/Playlist-Tracks` sind progressive JPEGs und wurden bisher nie
+  gezeigt.
+
+### Umgesetzt (Branch `ipod6g`, je ein Commit)
+
+- Aus Rockbox-Mainline (`cherry-pick -x`, konfliktfrei):
+  - s5l87xx: Race beim Clock-Gating.
+  - ipod6g-ATA: 2 s Timeout für Start und Ende einer Übertragung.
+  - libffmpegFLAC: ARM-Rice-Decoder für große Parameter.
+  - Progressive JPEGs (4 Commits, ein additiver Konflikt mit RockWheels
+    Kurz-Daten-Prüfung von Hand gelöst): Dekodierung mit 1/8, 1/4 oder 1/2 der
+    Größe, Puffer nach RAM bemessen (64 MB: bis 1600 px mit 1/4).
+- `tools/ovl_offset.pl` nutzt das `nm` der Cross-Toolchain (Anacondas `nm` lieferte
+  leere Overlay-Offsets, siehe CLAUDE.md).
+- `HAVE_RW_BOOT_TIMES`: Eine Zeile in `health.log` mit den Zeitpunkten des Starts
+  („boot: menu at X ms; mount … settings … dircache wait … database wait … free count …
+  library … menu …“ plus Größe und Bauzeit des Dircache). Im Simulator: „menu at 1770 ms“
+  ohne Updating Library, 7430 ms mit.
+- Fingerprint der Bibliotheksprüfung: Dateien mit zu langem Pfad außerhalb von Finders
+  Ordner gehen mit Tiefe, Name, Größe und Zeit ein statt die Prüfung abzubrechen. Im
+  Simulator mit einem 293-Byte-Pfad: „library check skipped: unchanged“.
+- Dircache: Der Zähler „Dateien ohne Platz“ für Fingerprint und Tabellen-Zweifel zählt nur
+  seit dem letzten vollständigen Aufbau (`full_since_build`); der Puffer beim transparenten
+  Neuaufbau bekommt 25 % Reserve (mindestens 128 KB, höchstens 1 MB).
+- `HAVE_RW_ATA_FLASH_KEEPS_POWER` (nur `ipod6g`): Bei Flash-Speicher bleibt die Karte
+  versorgt, solange das Display leuchtet (Cache wird trotzdem geschrieben). Das spart bei
+  jedem Zugriff nach einer Pause die rund 330 ms für das Hochfahren. Die Hintergrundbeleuchtung
+  weckt den Speicher vorab (`Q_STORAGE_WAKE_AHEAD`). Ausschalten und USB unverändert.
+- Night Shift: `copy_tinted()` rechnet über eine Tabelle mit 2048 Einträgen, die bei
+  jedem Farbwechsel neu gebaut wird, statt pro Pixel zu multiplizieren. Vorher etwa 4 ms
+  pro ganzem Bild bei 216 MHz und 17 ms bei 54 MHz. Für alle 65536 Pixel und mehrere
+  Farbtöne gleich geprüft.
+- `HAVE_RW_COVER_QUICK_SUMS` (nur `ipod6g`): Beim Updating Library übernimmt ein Song die
+  Summen eines der letzten 8 summierten Bilder seines Albums, wenn Größe und Quick-Key
+  (erste und letzte 4 KB) übereinstimmen, statt das Bild ganz zu lesen. Im Simulator 79
+  von 106 Summen übernommen, Ergebnis gleich (gleich viele bekannt und dekodiert). Am
+  Gerät sollte das den Großteil der 26,9 s sparen.
+- Songs, die eine ältere Firmware als „progressives JPEG“ vermerkt hat, werden einmal neu
+  dekodiert. Lehnt der Decoder eines dennoch ab, merkt sich der Eintrag das (Flag
+  `SONG_PROG_TRIED`) und es wird nicht wieder versucht. Im Simulator: alter Zustand mit
+  10 Alben ohne Cover, nach dem nächsten Updating Library 5 (die ohne Bild), danach keine
+  weiteren Versuche.
+
+### Bewusst nicht umgesetzt
+
+- FLAC „JPEG-Frontcover bevorzugen“ (Mainline `cb36cae2bc`): RockWheel bevorzugt JPEG vor
+  PNG schon. Neu wäre nur Frontcover vor anderen Bildtypen. Wählt ein Song so ein anderes
+  Bild, passt sein gespeicherter Prüfwert (`covers_file_check`) nicht mehr. Er zeigte kein
+  Cover, bis sich die Datei ändert, weil `itunesdb_song_known()` nur die Dateizeit
+  vergleicht. Ein Einbau bräuchte einen einmaligen Neu-Lesevorgang aller Songs mit Bild.
+- FAT-Bounce-Buffer (Mainline `f6e8606c6f`): Er wäre konfliktfrei, trifft aber RockWheels
+  stark umgebautes `fat.c`.
+- LCD-Doppelpuffer (Mainline `9ff11fe357`): Er ist nur für den Nano 4G committet. Erst den
+  Nutzen am Gerät messen.
+- Upstream RockWheel: Seit v2.2.1 gibt es keine neuen Commits. Offen ist nur PR #33 „Shuffle:
+  Albums in Order“, ein Feature.
+
+### Empfehlungen
+
+- Crate sollte `.rockbox/covers_inbox.dat` schreiben (Format RWCI, `apps/covers_table.h`).
+  Dann nimmt der iPod fertige Cover vom Computer und dekodiert nichts.
+- Die FAT-Neuzählung (3 s) fällt nur beim ersten Start einer neuen Firmware an, also nur
+  beim Entwickeln.
+- CE-ATA-Pfad: `sleep(HZ)` unter dem ATA-Mutex. Der Nutzer hat PATA (iFlash), daher nicht
+  angefasst.
+- Die Angabe „80 MHz“ in der Cover-Flow-Zeile des Logs ist nur kosmetisch.
+- Die rund 71 s des Cover-Schritts, die keine Messung erklärt, am Gerät mit der neuen
+  Boot-Zeile und den Cover-Zeilen eingrenzen.
+
+### Am Gerät zu prüfen
+
+- `health.log`: Boot-Zeile vorhanden und plausibel; „library check skipped: unchanged“
+  statt „no fingerprint (a path too long)“.
+- Bei hellem Display keine Verzögerung beim ersten Zugriff nach einer Pause. Nach
+  Displayende schläft die Karte wie bisher. Akkulaufzeit beobachten.
+- Erstes Updating Library nach dem Update: Progressive Cover erscheinen. Pro Bild die
+  Decode-Zeit ansehen (Zeile „the most … ms“); auf dem Mac ist das nicht messbar.
+- Night Shift sieht unverändert aus.
+
+### Tests
+
+`ipod6g`, `ipodvideo` und Simulator bauen ohne Fehler. `make -k -C tests check`: covers
+148383, wheel 3,1 Mio., codecs 61, iap, iap2, hang, orders, file_write, skin_ratio, noise,
+panic_record, usblog, usbfallback alle grün. Rot nur die vier bekannten Ziele (siehe
+„Bekannte Probleme“).

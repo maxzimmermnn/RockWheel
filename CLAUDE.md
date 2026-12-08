@@ -86,6 +86,13 @@ make -j10 && make fullinstall    # installiert nach ./simdisk
 
 `/build*` ist per `.gitignore` ausgeschlossen.
 
+**PATH:** Anacondas `nm`/`ld` stehen im PATH vor den System-Tools und machen Builds kaputt
+(leere Overlay-Offsets in `.link`-Dateien, Simulator-Link scheitert an
+`-no_warn_duplicate_libraries`). Deshalb mit sauberem PATH bauen:
+`PATH="$HOME/rockbox-toolchain/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"`.
+Im Simulator lädt `rockboxui` Plugins aus `simdisk/.rockbox/rocks`, also nach Plugin-Änderungen
+`make fullinstall`.
+
 ## Hardware: Video vs. Classic
 
 | | iPod Video 5G/5.5G (`ipodvideo`) | iPod Classic (`ipod6g`) |
