@@ -33,6 +33,9 @@
 #include "panic.h"
 #include "fs_defines.h"
 #include "logf.h"
+#ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
+#include "backlight.h"
+#endif
 
 #ifndef ATA_RETRIES
 #define ATA_RETRIES 3
@@ -561,9 +564,28 @@ static int ata_identify(uint16_t* buf)
     return 0;
 }
 
+#ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
+/* Flash, as an iFlash is, keeps its power while the screen is lit, as
+   drivers/ata.c has it on the Video: idle there, its cache written, rather
+   than in standby and without power, from which ata_power_up() takes a
+   third of a second of fixed waits and two IDENTIFYs before the next read.
+   Once the screen is dark it goes to sleep and off as before, and as the
+   screen lights again it's powered up at once (Q_STORAGE_WAKE_AHEAD). A
+   disk that spins is left as it was. */
+static bool ata_kept; /* idle with its power kept, its cache written */
+
+static bool ata_keeps_power(void)
+{
+    return ata_powered && ata_disk_isssd() && is_backlight_on(true);
+}
+#endif
+
 static void ata_set_active(void)
 {
     ata_last_activity_value = current_tick;
+#ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
+    ata_kept = false;
+#endif
 }
 
 bool ata_disk_is_active(void)
@@ -1286,15 +1308,46 @@ int ata_event(long id, intptr_t data)
     if (LIKELY(id == Q_STORAGE_TICK))
     {
         if (!ata_powered ||
-            TIME_BEFORE(current_tick, ata_last_activity_value + ata_sleep_timeout))
+            TIME_BEFORE(current_tick, ata_last_activity_value + ata_sleep_timeout)
+#ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
+            /* kept idle: no sleep asked for again until the screen is dark */
+            || (ata_kept && ata_keeps_power())
+#endif
+            )
         {
             STG_EVENT_ASSERT_ACTIVE(STORAGE_ATA);
         }
     }
     else if (id == Q_STORAGE_SLEEPNOW)
     {
+#ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
+        /* the idle timeout's sleep, not a shutdown's or USB's, which call
+           ata_sleepnow() themselves */
+        if (ata_keeps_power())
+        {
+            mutex_lock(&ata_mutex);
+            ata_flush_cache();
+            ata_kept = true;
+            mutex_unlock(&ata_mutex);
+        }
+        else
+#endif
         ata_sleepnow();
     }
+#ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
+    else if (id == Q_STORAGE_WAKE_AHEAD)
+    {
+        /* the screen has lit: flash is powered up now, while it's looked
+           at, rather than with what is read next */
+        if (!ata_powered && ata_disk_isssd())
+        {
+            mutex_lock(&ata_mutex);
+            if (!ata_powered && ata_power_up() == 0)
+                ata_set_active();
+            mutex_unlock(&ata_mutex);
+        }
+    }
+#endif
     else if (id == Q_STORAGE_SLEEP)
     {
         ata_last_activity_value = current_tick - ata_sleep_timeout + HZ / 5;

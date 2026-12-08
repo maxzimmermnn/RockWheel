@@ -363,4 +363,9 @@
 /* a line in health.log at each boot with the time each part of it took,
    from the kernel's start to the main menu (apps/health_log.c) */
 #define HAVE_RW_BOOT_TIMES
+
+/* flash (an iFlash) keeps its power while the screen is lit, and is
+   powered up as the screen lights, as drivers/ata.c does on the Video
+   (storage_ata-6g.c): a read after a pause waited for a full power-up */
+#define HAVE_RW_ATA_FLASH_KEEPS_POWER
 #endif /* !BOOTLOADER */
