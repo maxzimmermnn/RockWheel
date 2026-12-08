@@ -528,6 +528,13 @@ Nichts auf das Gerät geschrieben, nichts gepusht.
   vergleicht. Ein Einbau bräuchte einen einmaligen Neu-Lesevorgang aller Songs mit Bild.
 - FAT-Bounce-Buffer (Mainline `f6e8606c6f`): Er wäre konfliktfrei, trifft aber RockWheels
   stark umgebautes `fat.c`.
+- „Album-Art-Handles höchstens halber Puffer“ (Mainline `1ed9b7d145`, gehört zur
+  größeren `JPEG_DECODE_OVERHEAD`, jetzt bis 480 KB): Er kollidiert mit RockWheels
+  `ipod_art`-Zweig in `bufopen()`. Der Zweig mit dem Zuschlag wird nie benutzt, weil
+  Playback nur fertige iPod-Cover öffnet und dafür keinen Zuschlag addiert. Die übrigen
+  Nutzer des Decoders (Cover Flow, Playlist-Cover in `library_playlists.c`) geben ihm einen
+  festen Puffer. Die Skalenwahl hält sich daran: Passen die Koeffizienten nicht, nimmt sie
+  1/8, sonst Fehler -13 wie zuvor.
 - LCD-Doppelpuffer (Mainline `9ff11fe357`): Er ist nur für den Nano 4G committet. Erst den
   Nutzen am Gerät messen.
 - Upstream RockWheel: Seit v2.2.1 gibt es keine neuen Commits. Offen ist nur PR #33 „Shuffle:
@@ -554,6 +561,16 @@ Nichts auf das Gerät geschrieben, nichts gepusht.
 - Erstes Updating Library nach dem Update: Progressive Cover erscheinen. Pro Bild die
   Decode-Zeit ansehen (Zeile „the most … ms“); auf dem Mac ist das nicht messbar.
 - Night Shift sieht unverändert aus.
+- Playback: Skips, Gapless und Album-Wechsel ohne Stille; die Zeile „memory:“ in
+  `health.log` wie zuvor.
+
+### Folgen für `ipodvideo`
+
+Der progressive Decoder und der einmalige Neuversuch sind gemeinsamer Code (wie in
+Mainline, ohne `HAVE_RW_`-Guard). Der Build bleibt heil, ist aber erstmals nicht mehr
+byte-identisch: Auf einem Video würde das nächste Updating Library alle bisher abgelehnten
+progressiven Cover dekodieren, auf der deutlich langsameren CPU. Alles andere aus diesem
+Durchgang ist `ipod6g`-only oder verhaltensneutral.
 
 ### Tests
 
