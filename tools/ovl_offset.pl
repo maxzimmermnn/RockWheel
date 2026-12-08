@@ -15,7 +15,15 @@ sub main {
     my $ram_end = -1;
     my $load_end = -1;
 
-    open (NM, "nm $elf |") or die "Cannot run nm on $elf: $!\n";
+    # The cross toolchain's nm, beside the compiler the Makefile exports:
+    # a host nm (another found first in PATH) may not read an ARM ELF and
+    # then lists nothing, which left the overlays' offset empty
+    my $nm = $ENV{NM};
+    if (!$nm && defined $ENV{CC} && $ENV{CC} =~ /^(.*)gcc$/) {
+        $nm = "$1nm";
+    }
+    $nm = "nm" unless $nm && ($nm !~ m{/} || -x $nm);
+    open (NM, "$nm $elf |") or die "Cannot run $nm on $elf: $!\n";
     while (<NM>) {
         if ($_ =~ /^([0-9a-fA-F]+)\s+\S+\s+plugin_ram_end$/) {
             $ram_end = hex($1);
