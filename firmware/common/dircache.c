@@ -270,6 +270,9 @@ static struct dircache_runinfo
 /* entries that found no room since boot, which the cache goes without: for
    health.log (dircache_get_info()) */
 static unsigned int full_count;
+/* of those, the ones since the last build began: a build that found room
+   for all its entries clears the doubt the ones before it left */
+static unsigned int full_since_build;
 
 #define BINDING_NEXT(bindp) \
     ((struct file_base_binding *)(bindp)->node.next)
@@ -1055,6 +1058,7 @@ static int create_entry(const char *basename,
     {
         logf("size limit reached");
         full_count++;
+        full_since_build++;
     }
 
     return idx;
@@ -1860,6 +1864,17 @@ static void build_volumes(void)
 {
     core_pin(dircache_runinfo.handle);
 
+    /* the entries without room are forgotten only by a build of every
+       volume: one already ready isn't scanned again and keeps its gaps */
+    bool all_scanned = true;
+    for (int i = 0; i < NUM_VOLUMES; i++)
+    {
+        if (volume_ismounted(IF_MV(i)) && DCVOL(i)->status == DIRCACHE_READY)
+            all_scanned = false;
+    }
+    if (all_scanned)
+        full_since_build = 0;
+
     for (int i = 0; i < NUM_VOLUMES; i++)
     {
         /* this does reader locking but we already own that */
@@ -1955,8 +1970,12 @@ static int prepare_build(bool *realloced)
     }
     else
     {
-        /* start a transparent rebuild */
-        size = MAX(size, DIRCACHE_RESERVE) + DIRCACHE_RESERVE*2;
+        /* start a transparent rebuild, with room for the files added since
+           the last one: a quarter more, as a computer may have copied
+           thousands (a sync of 2000 songs overflowed the 128 KB of before),
+           given back by compact_cache() after the build */
+        size = MAX(size, DIRCACHE_RESERVE);
+        size += MAX(DIRCACHE_RESERVE*2, MIN(size / 4, 1024*1024));
     }
 
     *realloced = true;
@@ -3428,6 +3447,7 @@ void dircache_get_info(struct dircache_info *info)
     info->status     = status;
     info->statusdesc = status_descriptions[status];
     info->full_count = full_count;
+    info->full_since_build = full_since_build;
     info->last_size  = dircache.last_size;
     info->size_limit = DIRCACHE_LIMIT;
     info->reserve    = DIRCACHE_RESERVE;

@@ -12507,7 +12507,7 @@ static const char *fp_doubt(void)
     dircache_get_info(&info);
     if (info.status != DIRCACHE_READY)
         return "the dircache not ready";
-    if (info.full_count)
+    if (info.full_since_build)
         return "files the dircache had no room for";
 #endif
     return NULL;
@@ -12767,7 +12767,7 @@ static const char *table_doubt(void)
     dircache_get_info(&info);
     if (info.status != DIRCACHE_READY)
         return "the dircache not ready";
-    if (info.full_count)
+    if (info.full_since_build)
         return "files the dircache had no room for";
 #endif
     return NULL;

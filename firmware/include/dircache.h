@@ -280,6 +280,7 @@ struct dircache_info
     unsigned int entry_count;    /* number of cache entries */
     long         build_ticks;    /* total time used to build cache */
     unsigned int full_count;     /* entries that found no room, since boot */
+    unsigned int full_since_build; /* ...since the last build began */
 };
 
 void dircache_get_info(struct dircache_info *info);
