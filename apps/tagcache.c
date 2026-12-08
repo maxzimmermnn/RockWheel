@@ -12309,6 +12309,30 @@ static bool fp_entry(struct fp_sum *s, int mode, int depth, const char *path,
     return folder && mode != FP_DATABASE && took == TAGCACHE_SUM_ENTER;
 }
 
+/* A file whose path is longer than MAX_PATH, met by a walk of the songs'
+   folders: the scan can't add it (add_tagcache()) nor the core open it, so
+   its name, size and time are summed as they are, and a change of it still
+   has the check run, which then leaves it out again as before. True if
+   summed, or passed over as the scan passes over it; false for a folder, or
+   in a walk of another kind, which stay a doubt. Two such files kept every
+   check from being skipped, at each boot and after each USB session. */
+static bool fp_long_entry(struct fp_sum *s, int mode, int depth,
+                          const char *name, const struct fp_info *info)
+{
+    if (info->attr & ATTR_DIRECTORY
+        || (mode != FP_OUTSIDE && mode != FP_FINDER))
+        return false;
+    if (mode == FP_OUTSIDE && is_macos_name(name))
+        return true;
+    fp_add_u32(s, 0xfffffff0u); /* unlike any depth an entry is summed at */
+    fp_add_u32(s, depth);
+    fp_add_name(s, name);
+    fp_add_u32(s, info->size);
+    fp_add_u32(s, info->time);
+    s->files++;
+    return true;
+}
+
 #ifndef HAVE_DIRCACHE
 /* the simulator's: its host's folders, as its scan reads them */
 static bool fp_walk_dir(struct fp_sum *s, int mode, char *path, size_t len,
@@ -12326,16 +12350,19 @@ static bool fp_walk_dir(struct fp_sum *s, int mode, char *path, size_t len,
     {
         const struct dirinfo dinfo = dir_get_info(dir, entry);
         const size_t nlen = strlen(entry->d_name);
+        const struct fp_info info = {
+            dinfo.attribute, dinfo.size, (uint32_t)dinfo.mtime
+        };
         if (len + 1 + nlen >= MAX_PATH)
         {
+            if (is_dotdir_name(entry->d_name)
+                || fp_long_entry(s, mode, depth, entry->d_name, &info))
+                continue;
             s->doubt = "a path too long";
             break;
         }
         path[len] = PATH_SEPCH;
         memcpy(path + len + 1, entry->d_name, nlen + 1);
-        const struct fp_info info = {
-            dinfo.attribute, dinfo.size, (uint32_t)dinfo.mtime
-        };
         if (fp_entry(s, mode, depth, path, entry->d_name, &info))
             fp_walk_dir(s, mode, path, len + 1 + nlen, depth + 1);
     }
@@ -12379,14 +12406,17 @@ static bool fp_walk(struct fp_sum *s, int mode, const char *top)
     {
         const int depth = tree.depth;
         const size_t dlen = lens[depth], nlen = strlen(name);
+        const struct fp_info info = { dinfo.attr, dinfo.size, dinfo.time };
         if (dlen + 1 + nlen >= sizeof(path))
         {
+            if (is_dotdir_name(name)
+                || fp_long_entry(s, mode, depth, name, &info))
+                continue;
             s->doubt = "a path too long";
             return false;
         }
         path[dlen] = PATH_SEPCH;
         memcpy(path + dlen + 1, name, nlen + 1);
-        const struct fp_info info = { dinfo.attr, dinfo.size, dinfo.time };
         if (fp_entry(s, mode, depth, path, name, &info))
         {
             if (dircache_tree_enter(&tree) < 0)
