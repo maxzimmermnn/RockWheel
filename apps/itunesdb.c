@@ -5666,6 +5666,11 @@ struct cover_entry {
    hasn't made again: none shown, as the song's tags may not be read yet
    to tell (song_cover()) */
 #define SONG_STALE       0x40
+/* its picture, a progressive JPEG, was tried by the decoder that reads them
+   (jpeg_load.c, since 2026-12) and not shown even so. One noted progressive
+   without it was turned down by an older firmware, as all were, and is made
+   again once. */
+#define SONG_PROG_TRIED  0x20
 
 struct songs_header {
     uint32_t magic;
@@ -10200,6 +10205,11 @@ int itunesdb_song_known(uint64_t path, uint32_t mtime, uint32_t source)
         songs_changed = true;
     }
     r->word |= (uint32_t)SONG_SEEN << COVERS_FLAGS_SHIFT;
+    /* a progressive JPEG an older firmware turned down: decoded now */
+    if (!COVERS_SLOT_OF(r->word)
+        && COVERS_REASON_OF(r->word) == ITUNESDB_COVER_PROGRESSIVE
+        && !(COVERS_FLAGS_OF(r->word) & SONG_PROG_TRIED))
+        return 0;
     /* a picture that wasn't shown, which the computer's covers may have:
        looked at again, and kept as it is if they haven't. One never summed,
        a PNG, is looked for by its quick key. */
@@ -10462,7 +10472,9 @@ static int song_put(const struct itunesdb_song_cover *song,
         }
         reason = ITUNESDB_COVER_SHOWN;
     }
-    return song_record_put(song, COVERS_WORD(slot, slot ? 0 : reason, 0))
+    const int flags = !slot && reason == ITUNESDB_COVER_PROGRESSIVE
+                      ? SONG_PROG_TRIED : 0;
+    return song_record_put(song, COVERS_WORD(slot, slot ? 0 : reason, flags))
            ? 1 : 0;
 }
 
