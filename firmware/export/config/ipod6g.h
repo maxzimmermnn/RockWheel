@@ -368,4 +368,9 @@
    powered up as the screen lights, as drivers/ata.c does on the Video
    (storage_ata-6g.c): a read after a pause waited for a full power-up */
 #define HAVE_RW_ATA_FLASH_KEEPS_POWER
+
+/* at Updating Library, a song of the album the last picture summed was of,
+   with a picture of the same size and quick key, takes its sums unread
+   (apps/plugins/pictureflow): each song's picture was read whole */
+#define HAVE_RW_COVER_QUICK_SUMS
 #endif /* !BOOTLOADER */

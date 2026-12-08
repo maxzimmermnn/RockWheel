@@ -9246,6 +9246,96 @@ static bool picture_refused(const struct itunesdb_song_cover *song)
     return false;
 }
 
+#ifdef HAVE_RW_COVER_QUICK_SUMS
+/** An album's songs carry the same picture, as a rule: each was read whole
+    for its sums, 4088 reads of 332 pictures at the iPod's first making, 27 s
+    of it. A song of an album one of the last pictures summed was of, with a
+    picture of the same size whose quick key (its first and last 4 KB, as the
+    computer's covers know a picture by: covers_table.h) is that one's too,
+    takes its sums unread. The last few are kept, as an album's songs needn't
+    follow one another in the database. Forgotten as a making starts. **/
+#define SUMS_KEPT 8
+static struct kept_sums {
+    bool valid, quick_known;
+    uint64_t album;
+    uint32_t size, crc, adler, quick;
+    off_t pos;
+    char file[MAX_PATH];
+} kept_sums[SUMS_KEPT];
+static int kept_sums_next;
+/* the quick key song_sums_reused() read of the picture summed next */
+static bool next_quick_known;
+static uint32_t next_quick;
+static int sums_reused;
+
+static void kept_sums_forget(void)
+{
+    for (int i = 0; i < SUMS_KEPT; i++)
+        kept_sums[i].valid = false;
+    kept_sums_next = 0;
+    sums_reused = 0;
+}
+
+static bool song_sums_reused(struct itunesdb_song_cover *song,
+                             const char *file, off_t pos, uint32_t size,
+                             void *buf, size_t buf_size)
+{
+    next_quick_known = false;
+    if (!song->album)
+        return false;
+    for (int n = 0; n < SUMS_KEPT; n++)
+    {
+        /* the latest first */
+        struct kept_sums *k =
+            &kept_sums[(kept_sums_next + SUMS_KEPT - 1 - n) % SUMS_KEPT];
+        if (!k->valid || k->album != song->album || k->size != size)
+            continue;
+        if (!k->quick_known)
+        {
+            if (!quick_picture(k->file, k->pos, size, buf, buf_size,
+                               &k->quick))
+            {
+                k->valid = false;
+                continue;
+            }
+            k->quick_known = true;
+        }
+        if (!next_quick_known)
+        {
+            if (!quick_picture(file, pos, size, buf, buf_size, &next_quick))
+                return false;
+            next_quick_known = true;
+        }
+        if (next_quick != k->quick)
+            continue;
+        song->crc = k->crc;
+        song->adler = k->adler;
+        sums_reused++;
+        return true;
+    }
+    return false;
+}
+
+/* the sums just read of the song's picture, for its album's next songs */
+static void song_sums_keep(const struct itunesdb_song_cover *song,
+                           const char *file, off_t pos, uint32_t size)
+{
+    if (!song->album || rb->strlen(file) >= sizeof(kept_sums[0].file))
+        return;
+    struct kept_sums *k = &kept_sums[kept_sums_next];
+    kept_sums_next = (kept_sums_next + 1) % SUMS_KEPT;
+    k->valid = true;
+    k->album = song->album;
+    k->size = size;
+    k->crc = song->crc;
+    k->adler = song->adler;
+    k->pos = pos;
+    k->quick_known = next_quick_known;
+    k->quick = next_quick;
+    rb->strlcpy(k->file, file, sizeof(k->file));
+}
+#endif /* HAVE_RW_COVER_QUICK_SUMS */
+
 /* why the picture song_picture() tried last for the song, at pos of file,
    isn't shown (picture_kind()): a progressive one refused now noted, so that
    it isn't tried again, if what picture_kind() read was the picture's */
@@ -9316,8 +9406,18 @@ static int song_picture(struct itunesdb_song_cover *song, const char *file,
     if (!decode && !by_sums)
         return 0;
     t = *rb->current_tick;
+#ifdef HAVE_RW_COVER_QUICK_SUMS
+    if (!song_sums_reused(song, file, pos, size, buf, buf_size))
+    {
+        if (!sum_picture(file, pos, size, buf, buf_size, &song->crc,
+                         &song->adler))
+            return 0;
+        song_sums_keep(song, file, pos, size);
+    }
+#else
     if (!sum_picture(file, pos, size, buf, buf_size, &song->crc, &song->adler))
         return 0;
+#endif
     covers_time.sum_ticks += *rb->current_tick - t;
     covers_time.sums++;
     if (rb->itunesdb_song_picture(song))
@@ -9691,6 +9791,9 @@ static void prepare_covers(void)
     covers_unshown = 0;
     folder_looks_forget();
     refused_count = refused_next = 0;
+#ifdef HAVE_RW_COVER_QUICK_SUMS
+    kept_sums_forget();
+#endif
 
     /* the songs: those to make, in the room after the albums' starts, which
        their names' order there is done with */
@@ -9793,6 +9896,12 @@ static void prepare_covers(void)
                         covers_time.decode_most * 1000 / HZ,
                         (*rb->current_tick - covers_time.started) * 1000 / HZ,
                         whole ? "" : ", cut short");
+#ifdef HAVE_RW_COVER_QUICK_SUMS
+    if (sums_reused)
+        rb->health_note("covers: %d of the pictures' sums taken from one"
+                        " of their album's by size and quick key",
+                        sums_reused);
+#endif
 #ifdef ITUNESDB_FINDER_LARGE
     if (covers_time.finder_songs)
         rb->health_note("covers: the pane's pictures of %d of Finder's songs, "
