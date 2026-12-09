@@ -560,6 +560,31 @@ Installiert als `063daeaacb` (2026-12-09, mit OK). Ganzer `.rockbox`-Ordner vorh
 Dateien per SHA-1 geprüft, 781 `._*`-Dateien entfernt, ausgeworfen. Branch nach `origin`
 gepusht.
 
+### Erstes Log am Gerät (2026-12-09) und Nachbesserungen
+
+`device-logs-2026-12-09/health-after-063daeaacb.log`, erster Start nach einem Sync mit
+Crate:
+
+- Cover-Summen: 63 von 67 übernommen. Cover-Schritt 3,1 s für 136 geänderte Songs.
+- „a path too long“ weg, dafür „library check: no fingerprint (a folder not cached
+  whole), 740 ms“. Der Fingerprint läuft auch über `.rockbox` (`FP_DATABASE`). Die
+  Meldung nennt jetzt Ordner und Grund (`9932465e8b`); den Auslöser beheben, sobald ein
+  Log ihn zeigt.
+- Die Startzeile fehlte: Der Notizpuffer (2 KB) war voll („5 more lines found no room“).
+  Jetzt 8 KB, wo `HAVE_RW_BOOT_TIMES` gesetzt ist (`a41af29b26`).
+- Progressive Cover: In der Bibliothek war kein Song so vermerkt. Fast alle liegen in
+  `/Playlist-Tracks` (277 von 1269), deren Cover-Cache (`covers.key`) sie dauerhaft als
+  abgelehnt führte. `covers.key` Version 5 mit Flag `COVER_ENTRY_PROG`; Version 4 wird
+  weiter gelesen, beim nächsten Updating Library mit neuer ID hochgestuft, und abgelehnte
+  Alben werden einmal neu gemacht (`2b8fea67e5`). Im Simulator mit progressivem Bild in
+  den Playlist-Songs: beide Alben gemacht, beim nächsten Lauf kein weiterer Versuch.
+- Playlists 28,6 s pro Updating Library: Crate schreibt bei jedem Sync alle 17 Dateien in
+  `/Playlists` neu (alle 2026-12-08 22:52). Damit ist ihr Tag-Cache (geprüft über
+  Dateigröße und -zeit) ungültig, und die Tags von rund 1230 Songs werden neu gelesen,
+  im Zählschritt ohne Boost mit 19 ms statt 6 ms pro Song. Zählschritt jetzt geboostet
+  (`3459d56da7`), erwartet etwa 9 s. **Empfehlung für Crate:** Playlists nur schreiben,
+  wenn sich der Inhalt geändert hat.
+
 ### Am Gerät zu prüfen
 
 - `health.log`: Boot-Zeile vorhanden und plausibel; „library check skipped: unchanged“
