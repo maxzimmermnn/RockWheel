@@ -585,6 +585,10 @@ Crate:
   (`3459d56da7`), erwartet etwa 9 s. **Empfehlung für Crate:** Playlists nur schreiben,
   wenn sich der Inhalt geändert hat.
 
+Installiert als `06676131e5` (2026-12-09, mit OK), Backup des ganzen `.rockbox` in
+`device-logs-2026-12-09/before-06676131e5/` (847 Dateien, SHA-1 geprüft), 750 Dateien
+per SHA-1 geprüft, 781 `._*`-Dateien entfernt, ausgeworfen, gepusht.
+
 ### Am Gerät zu prüfen
 
 - `health.log`: Boot-Zeile vorhanden und plausibel; „library check skipped: unchanged“
