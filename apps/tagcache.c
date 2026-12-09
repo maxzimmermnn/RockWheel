@@ -12371,6 +12371,20 @@ static bool fp_walk_dir(struct fp_sum *s, int mode, char *path, size_t len,
 }
 #endif
 
+#ifdef HAVE_DIRCACHE
+/* the doubt of a folder the dircache hasn't whole, with the folder and why
+   (dircache_tree_start()), for health.log */
+static const char *fp_not_whole(const char *path, int rc)
+{
+    static char text[MAX_PATH + 64];
+    snprintf(text, sizeof(text), "a folder not cached whole (%s: %s)", path,
+             rc == -3 ? "an entry left out"
+             : rc == -4 ? "not scanned yet"
+             : rc == -2 ? "too deep" : "not found");
+    return text;
+}
+#endif
+
 /* The walk of the folder top and those in it the entries say to go into;
    none there is summed as none. False for a doubt, which s says */
 static bool fp_walk(struct fp_sum *s, int mode, const char *top)
@@ -12396,7 +12410,7 @@ static bool fp_walk(struct fp_sum *s, int mode, const char *top)
     if (rc <= 0)
     {
         if (rc < 0)
-            s->doubt = "a folder not cached whole";
+            s->doubt = fp_not_whole(path, rc);
         return rc == 0;
     }
     lens[0] = len;
@@ -12419,9 +12433,10 @@ static bool fp_walk(struct fp_sum *s, int mode, const char *top)
         memcpy(path + dlen + 1, name, nlen + 1);
         if (fp_entry(s, mode, depth, path, name, &info))
         {
-            if (dircache_tree_enter(&tree) < 0)
+            const int erc = dircache_tree_enter(&tree);
+            if (erc < 0)
             {
-                s->doubt = "a folder not cached whole";
+                s->doubt = fp_not_whole(path, erc);
                 return false;
             }
             lens[tree.depth] = dlen + 1 + nlen;

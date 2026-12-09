@@ -248,8 +248,9 @@ struct dircache_tree_info
 
 /* 1 with the walk ready at the folder of path, its entries cached whole; 0
    if there's nothing at path for sure, the folder it would be in cached
-   whole; < 0 if the cache can't say, or has something else there, or the
-   folder's entries aren't all cached */
+   whole; < 0 if the cache can't say, or has something else there (-1), or
+   the folder's entries aren't all cached: -3 one left out for good, -4 not
+   scanned yet */
 int dircache_tree_start(struct dircache_tree *treep, const char *path);
 /* The walk's next entry, its folder's depth in treep->depth (0 for the
    top's): its name, decoded as a search compares it, into name of size
@@ -260,8 +261,9 @@ int dircache_tree_start(struct dircache_tree *treep, const char *path);
 int dircache_tree_next(struct dircache_tree *treep, char *name, size_t size,
                        struct dircache_tree_info *infop);
 /* Into the folder dircache_tree_next() gave last, before the next call: 0,
-   or < 0 if it isn't a folder there any more, the walk is as deep as it
-   goes, or the folder's entries aren't all cached */
+   or < 0 if it isn't a folder there any more (-1), the walk is as deep as
+   it goes (-2), or the folder's entries aren't all cached (-3, -4 as
+   dircache_tree_start() says) */
 int dircache_tree_enter(struct dircache_tree *treep);
 
 

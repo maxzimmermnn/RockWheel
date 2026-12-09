@@ -3261,6 +3261,14 @@ static bool folder_cached_whole(int idx)
     return get_frontier(idx) == FRONTIER_SETTLED;
 }
 
+/* why a folder isn't cached whole: -3 an entry left out of it for good
+   (FRONTIER_ZONED: a name too long, no room for one created, a rename),
+   -4 its entries not scanned yet */
+static int folder_not_whole(int idx)
+{
+    return (get_frontier(idx) & FRONTIER_ZONED) ? -3 : -4;
+}
+
 int dircache_tree_start(struct dircache_tree *treep, const char *path)
 {
     struct dircache_fileref ref;
@@ -3284,7 +3292,7 @@ int dircache_tree_start(struct dircache_tree *treep, const char *path)
         struct dircache_entry *ce = idx > 0 ? get_entry(idx) : NULL;
         if (idx < 0 || (ce && (ce->attr & ATTR_DIRECTORY)))
         {
-            rc = folder_cached_whole(idx) ? 1 : -1;
+            rc = folder_cached_whole(idx) ? 1 : folder_not_whole(idx);
             treep->dir[0] = ref.dcfile;
             /* the whole walk's: each entry once at most */
             treep->left = dircache.numentries + 1;
@@ -3381,7 +3389,7 @@ int dircache_tree_enter(struct dircache_tree *treep)
     else if (treep->depth + 1 >= DIRCACHE_TREE_DEPTH)
         rc = -2;
     else if (!folder_cached_whole(treep->at.idx))
-        rc = -3;
+        rc = folder_not_whole(treep->at.idx);
     else
     {
         treep->dir[++treep->depth] = treep->at;
