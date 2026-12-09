@@ -3280,7 +3280,15 @@ static void index_write_merged(void)
    COVERS_KEY; a picture that can't be decoded, as a PNG or a progressive
    JPEG, kept there as such, to show its "?" (cover_caution.h) */
 #define COVERS_MAGIC    0x504c434b /* "PLCK" */
-#define COVERS_VERSION  4
+#define COVERS_VERSION  5
+/* 4: as 5, its entries without COVER_ENTRY_PROG; read still, and made 5
+   with a new id by the next Updating Library (covers_key_id()), so that each
+   playlist is looked at again for the covers turned down before */
+#define COVERS_VERSION_PREV 4
+#define COVERS_HEAD_OK(h) ((h).magic == COVERS_MAGIC \
+                           && ((h).version == COVERS_VERSION \
+                               || (h).version == COVERS_VERSION_PREV) \
+                           && (h).side == COVER_BIG)
 /* kept as large as a header's cover (album_header.c), shown in the rows as
    small as theirs */
 #define COVER_BIG       60
@@ -3302,8 +3310,12 @@ struct covers_head {
 struct covers_entry {
     uint64_t album;
     int32_t slot;           /* in COVERS_PIX, or COVER_BAD */
-    uint32_t unused;
+    uint32_t flags;         /* COVER_ENTRY_*, 0 in version 4 */
 };
+/* made, or turned down, by the decoder that reads progressive JPEGs (since
+   2026-12): one turned down without it, as every progressive one was, is
+   made again once */
+#define COVER_ENTRY_PROG 0x1
 
 /* an album's cover in memory: its state, or its slot's */
 #define COVER_TODO  (-1)    /* to be made */
@@ -3383,8 +3395,7 @@ static void NO_INLINE load_covers(void)
     int fd = open(COVERS_KEY, O_RDONLY);
     struct covers_head head;
     if (fd >= 0 && read(fd, &head, sizeof(head)) == sizeof(head)
-        && head.magic == COVERS_MAGIC && head.version == COVERS_VERSION
-        && head.side == COVER_BIG)
+        && COVERS_HEAD_OK(head))
     {
         struct covers_entry block[32];
         for (uint32_t done = 0; done < head.count; )
@@ -3398,7 +3409,9 @@ static void NO_INLINE load_covers(void)
                 for (int k = 0; k < n; k++)
                 {
                     if (cover[k].album == block[e].album)
-                        cover[k].state = block[e].slot;
+                        cover[k].state = block[e].slot == COVER_BAD
+                            && !(block[e].flags & COVER_ENTRY_PROG)
+                            ? COVER_TODO : block[e].slot;
                 }
             }
             done += want;
@@ -3423,10 +3436,23 @@ static uint32_t covers_key_id(void)
     struct covers_head head;
     int fd = open(COVERS_KEY, O_RDONLY);
     bool valid = fd >= 0 && read(fd, &head, sizeof(head)) == sizeof(head)
-                 && head.magic == COVERS_MAGIC && head.version == COVERS_VERSION
-                 && head.side == COVER_BIG && head.id != 0;
+                 && COVERS_HEAD_OK(head) && head.id != 0;
     if (fd >= 0)
         close(fd);
+    if (valid && head.version == COVERS_VERSION_PREV)
+    {
+        /* its covers kept, under a new id: no playlist's tags say all of
+           them are made, and the pass looks at each again */
+        head.version = COVERS_VERSION;
+        head.id = covers_new_id();
+        fd = open(COVERS_KEY, O_WRONLY);
+        valid = fd >= 0 && write(fd, &head, sizeof(head)) == sizeof(head);
+        if (fd >= 0)
+            close(fd);
+        if (valid)
+            health_note("playlists: the covers turned down before to be "
+                        "tried again, as progressive JPEGs are read now");
+    }
     if (valid)
         return head.id;
     mkdir(LP_DIR);
@@ -3451,8 +3477,7 @@ static int32_t covers_keep(uint64_t album, const fb_data *pixels)
         return COVER_BAD;
     struct covers_head head;
     if (read(fd, &head, sizeof(head)) != sizeof(head)
-        || head.magic != COVERS_MAGIC || head.version != COVERS_VERSION
-        || head.side != COVER_BIG)
+        || !COVERS_HEAD_OK(head))
     {
         /* made anew, and its pictures with it: its head first, as a file
            is never sought past its end (file.c) */
@@ -3497,7 +3522,8 @@ static int32_t covers_keep(uint64_t album, const fb_data *pixels)
             return COVER_BAD;
         }
     }
-    const struct covers_entry entry = { .album = album, .slot = slot };
+    const struct covers_entry entry = { .album = album, .slot = slot,
+                                        .flags = COVER_ENTRY_PROG };
     bool ok = lseek(fd, sizeof(head) + (off_t)head.count * sizeof(entry),
                     SEEK_SET) >= 0
               && write(fd, &entry, sizeof(entry)) == sizeof(entry);
