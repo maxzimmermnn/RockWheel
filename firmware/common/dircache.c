@@ -3269,6 +3269,32 @@ static int folder_not_whole(int idx)
     return (get_frontier(idx) & FRONTIER_ZONED) ? -3 : -4;
 }
 
+/* Nothing at path for sure, as a folder above it is absent for sure: a
+   search can tell that of a path's last part only, and of the iPod's
+   /iPod_Control/Music with no /iPod_Control it said it didn't know, which
+   kept the library check from its fingerprint at every boot */
+static bool absent_above(const char *path)
+{
+    char buf[MAX_PATH];
+    const size_t len = strlen(path);
+    if (len >= sizeof(buf))
+        return false;
+    memcpy(buf, path, len + 1);
+    char *slash;
+    while ((slash = strrchr(buf, PATH_SEPCH)) && slash != buf)
+    {
+        *slash = '\0';
+        struct dircache_fileref ref;
+        dircache_fileref_init(&ref);
+        const int found = dircache_search(DCS_CACHED_PATH, &ref, buf);
+        if (found >= 3)
+            return false; /* there: what's under it the search couldn't tell */
+        if (found < 0 && errno == ENOENT)
+            return true;
+    }
+    return false;
+}
+
 int dircache_tree_start(struct dircache_tree *treep, const char *path)
 {
     struct dircache_fileref ref;
@@ -3280,8 +3306,9 @@ int dircache_tree_start(struct dircache_tree *treep, const char *path)
     const int found = dircache_search(DCS_CACHED_PATH | DCS_UPDATE_FILEREF,
                                       &ref, path);
     if (found < 3)
-        /* none there for sure, its folder cached whole; or not known */
-        return found < 0 && errno == ENOENT ? 0 : -1;
+        /* none there for sure, its folder cached whole, or one above it
+           absent; or not known */
+        return (found < 0 && errno == ENOENT) || absent_above(path) ? 0 : -1;
 
     int rc = -1;
     dircache_lock();

@@ -12407,6 +12407,10 @@ static bool fp_walk(struct fp_sum *s, int mode, const char *top)
     char name[MAX_PATH];
     size_t lens[DIRCACHE_TREE_DEPTH];
     int rc = dircache_tree_start(&tree, top);
+    /* not found in the cache, which may not know: the disk says, as of
+       Finder's folder on an iPod that Finder never synced */
+    if (rc == -1 && !dir_exists(top))
+        rc = 0;
     if (rc <= 0)
     {
         if (rc < 0)
