@@ -573,10 +573,16 @@ static int ata_identify(uint16_t* buf)
    screen lights again it's powered up at once (Q_STORAGE_WAKE_AHEAD). A
    disk that spins is left as it was. */
 static bool ata_kept; /* idle with its power kept, its cache written */
+/* A sleep asked for within a second or two, below the setting's 3 s: the
+   shutdown's (shutdown_hw() asks for 1 s and waits for the disk to be
+   off). With the screen still lit then, power kept had it wait until the
+   20 s timeout forced the power off. */
+static bool ata_sleep_asked;
 
 static bool ata_keeps_power(void)
 {
-    return ata_powered && ata_disk_isssd() && is_backlight_on(true);
+    return ata_powered && ata_disk_isssd() && is_backlight_on(true)
+           && !ata_sleep_asked;
 }
 #endif
 
@@ -1075,6 +1081,9 @@ int ata_write_sectors(IF_MD(int drive,) sector_t start, int count,
 void ata_spindown(int seconds)
 {
     ata_sleep_timeout = seconds * HZ;
+#ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
+    ata_sleep_asked = seconds > 0 && seconds < 3;
+#endif
 }
 
 static void ata_flush_cache(void)
