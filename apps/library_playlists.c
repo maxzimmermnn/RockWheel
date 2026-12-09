@@ -3925,15 +3925,21 @@ void lp_covers_all(bool (*go_on)(void), void (*progress)(int done, int total))
     while (len > 1 && path[len - 1] == '/')
         path[--len] = '\0';
     cpass.counting = true;
+    /* the count too: it reads the tags of a playlist whose file changed, as
+       a sync writes them all again, 19 ms a song unboosted on the iPod
+       against 6 */
+    cpu_boost(true);
     bool go = covers_folder(path, len, 0);
     path[len] = '\0';
     if (go && cpass.total > 0)
     {
         progress(0, cpass.total);
         cpass.counting = false;
-        cpu_boost(true);
         covers_folder(path, len, 0);
-        cpu_boost(false);
+    }
+    cpu_boost(false);
+    if (go && cpass.total > 0)
+    {
         health_note("playlists: Updating Library made %d covers outside the "
                     "library in %ld ms", cpass.done,
                     (current_tick - start) * 1000 / HZ);
