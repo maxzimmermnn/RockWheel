@@ -608,6 +608,11 @@ Backup des ganzen `.rockbox` in `device-logs-2026-12-09/before-a1d5e22f8b/` (849
 SHA-1 geprüft), 750 Dateien per SHA-1 geprüft, 781 `._*`-Dateien entfernt, ausgeworfen,
 gepusht.
 
+Ergebnis am Gerät (2026-12-09): Ausschalten wieder schnell (Nutzer). Fingerprint beim
+ersten Start gespeichert (5885 Dateien), beim zweiten „library check skipped: unchanged“
+in 190 ms; Bibliotheksschritt beim Start 390 ms statt 1490 ms, Menü nach 2,8 s statt
+3,9 s (Rest: Dircache-Warten 650, Mount 490, Theme 330, Datenbank 310 + 300 ms).
+
 ### Am Gerät zu prüfen
 
 - `health.log`: Boot-Zeile vorhanden und plausibel; „library check skipped: unchanged“
