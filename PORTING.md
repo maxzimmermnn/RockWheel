@@ -603,6 +603,11 @@ per SHA-1 geprüft, 781 `._*`-Dateien entfernt, ausgeworfen, gepusht.
   `dircache_tree_start()` die Ordner darüber, und sonst fragt der Check die Karte. Der
   Simulator zeigte den Fehler nicht (seine Opens gehen ans Mac-Dateisystem).
 
+Installiert als `a1d5e22f8b` (2026-12-09, mit OK; Ausschalt- und Fingerprint-Fix),
+Backup des ganzen `.rockbox` in `device-logs-2026-12-09/before-a1d5e22f8b/` (849 Dateien,
+SHA-1 geprüft), 750 Dateien per SHA-1 geprüft, 781 `._*`-Dateien entfernt, ausgeworfen,
+gepusht.
+
 ### Am Gerät zu prüfen
 
 - `health.log`: Boot-Zeile vorhanden und plausibel; „library check skipped: unchanged“
