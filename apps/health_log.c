@@ -66,7 +66,13 @@
 #define HEALTH_FILE_MAX (64 * 1024) /* set aside as the old one from this size */
 #define NOTE_MAX        256
 
+#ifdef HAVE_RW_BOOT_TIMES
+/* the boot's line comes after Updating Library's, whose playlists' and
+   covers' lines filled 2 KB on the iPod and left it out */
+static char notes[8192];
+#else
 static char notes[2048];
+#endif
 static int notes_len;
 static int notes_lost; /* lines that found it full */
 
