@@ -589,6 +589,12 @@ Installiert als `06676131e5` (2026-12-09, mit OK), Backup des ganzen `.rockbox` 
 `device-logs-2026-12-09/before-06676131e5/` (847 Dateien, SHA-1 geprüft), 750 Dateien
 per SHA-1 geprüft, 781 `._*`-Dateien entfernt, ausgeworfen, gepusht.
 
+- Ausschalten dauerte etwa 20 s (Nutzer, 2026-12-09): `shutdown_hw()` setzt den
+  Schlaf-Timer auf 1 s und wartet, bis die Karte aus ist. `HAVE_RW_ATA_FLASH_KEEPS_POWER`
+  hielt sie bei leuchtendem Display versorgt, bis der Notfall-Timeout von 20 s hart
+  abschaltete (ohne Standby der Karte). Ein Schlaf-Timer unter dem Minimum der
+  Einstellung (3 s), also der des Ausschaltens, hebt das Versorgt-Halten jetzt auf.
+
 ### Am Gerät zu prüfen
 
 - `health.log`: Boot-Zeile vorhanden und plausibel; „library check skipped: unchanged“
