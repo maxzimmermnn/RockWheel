@@ -595,6 +595,14 @@ per SHA-1 geprüft, 781 `._*`-Dateien entfernt, ausgeworfen, gepusht.
   abschaltete (ohne Standby der Karte). Ein Schlaf-Timer unter dem Minimum der
   Einstellung (3 s), also der des Ausschaltens, hebt das Versorgt-Halten jetzt auf.
 
+- Log nach `06676131e5` (2026-12-09): Startzeile da, normaler Start 3,9 s bis zum Menü
+  (Dircache 13264 Einträge, 680 KB, 1,3 s; Bibliothek 1,5 s). 230 früher abgelehnte
+  Playlist-Cover in 37,4 s gemacht. Fingerprint scheiterte weiter an
+  `/<HDD0>/iPod_Control/Music: not found`: Eine Dircache-Suche sagt „gibt es sicher nicht“
+  nur vom letzten Teil eines Pfads, hier fehlt schon `iPod_Control`. Jetzt prüft
+  `dircache_tree_start()` die Ordner darüber, und sonst fragt der Check die Karte. Der
+  Simulator zeigte den Fehler nicht (seine Opens gehen ans Mac-Dateisystem).
+
 ### Am Gerät zu prüfen
 
 - `health.log`: Boot-Zeile vorhanden und plausibel; „library check skipped: unchanged“
