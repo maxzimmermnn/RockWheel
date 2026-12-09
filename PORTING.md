@@ -9,7 +9,7 @@
 | 2 | Baseline-Builds | fertig: alle drei Builds laufen |
 | 3 | Port | fertig, Write-Behind (Schritt 11) inklusive |
 | 4 | Tests im Simulator, Review | fertig (Review-Fixes eingearbeitet, fstest 4096 bestanden) |
-| 5 | Gerät | läuft; alle Tests am Gerät bestanden (2026-12-04); Performance-Durchgang 2026-12-08 noch nicht am Gerät |
+| 5 | Gerät | läuft; alle Tests am Gerät bestanden (2026-12-04); Performance-Durchgang installiert 2026-12-09 |
 
 Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
 steht unter "Testergebnisse".
@@ -551,6 +551,14 @@ Nichts auf das Gerät geschrieben, nichts gepusht.
 - Die Angabe „80 MHz“ in der Cover-Flow-Zeile des Logs ist nur kosmetisch.
 - Die rund 71 s des Cover-Schritts, die keine Messung erklärt, am Gerät mit der neuen
   Boot-Zeile und den Cover-Zeilen eingrenzen.
+
+### Installation
+
+Installiert als `063daeaacb` (2026-12-09, mit OK). Ganzer `.rockbox`-Ordner vorher gesichert
+(`device-logs-2026-12-09/before-063daeaacb/`, 849 Dateien, per SHA-1 geprüft). Zip über
+`.rockbox` entpackt; `config.cfg`, Datenbank und Cover bleiben erhalten. Alle 750
+Dateien per SHA-1 geprüft, 781 `._*`-Dateien entfernt, ausgeworfen. Branch nach `origin`
+gepusht.
 
 ### Am Gerät zu prüfen
 
