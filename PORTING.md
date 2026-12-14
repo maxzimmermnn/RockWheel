@@ -742,3 +742,12 @@ FLAC-Rice-Dekodierung.
    gespeichert hat (F-24), stellt den Wert einmal neu ein.
 9. Playback: schnelle Skips, Spulen, Gapless, Abtastratenwechsel (F-12, F-15); FLAC ans Ende
    spulen (F-10); eingebettetes FLAC-Cover, Lyrics, Cuesheet (PERF-01).
+
+### Installation (2026-12-14)
+
+Installiert als `db722e8279` (Branch `review-fixes`, mit OK). Vorher den ganzen `.rockbox`-
+Ordner gesichert (`device-logs-2026-12-14/before-db722e8279/`, 850 Dateien, per SHA-1
+geprüft; vorher lief `a1d5e22f8b`). Zip über `.rockbox` entpackt, alle 750 Dateien per SHA-1
+geprüft; `config.cfg`, Datenbank, Cover und `health.log` unverändert. 5028 `._*`-Dateien
+von macOS auf dem Volume entfernt, ausgeworfen. Die Prüfungen am Gerät stehen oben unter
+„Am Gerät zu prüfen (neue Firmware von `review-fixes`)“.
