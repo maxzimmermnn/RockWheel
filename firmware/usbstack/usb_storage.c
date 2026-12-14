@@ -1045,14 +1045,16 @@ static bool usb_storage_control_request(struct usb_ctrlrequest* req, uint8_t* re
 
         case USB_BULK_RESET_REQUEST:
             logf("ums: bulk reset");
-#if CONFIG_USBOTG == USBOTG_ARC
+#ifdef USB_HAS_RESET_ENDPOINT
             /* BOT 3.1: ready for the next CBW. The host gave up on the
              * command: the blocks it was sending or being sent and a CSW it
              * hasn't taken are dropped, else the next CBW comes into a write
              * slot, and a CSW or blocks go out as the next command's answer,
              * and only a bus reset would help. Those of the blocks that came
-             * in still go to the disk. The ARC's flush keeps the data
-             * toggles and halts, as BOT 3.1 wants. */
+             * in still go to the disk. The driver's reset (ARC, DesignWare)
+             * keeps the data toggles and halts, as BOT 3.1 wants, and gives
+             * no completion for the dropped transfer, so its write slot is
+             * given back here. */
             if(receiving_commands()) {
                 usb_drv_reset_endpoint(EP_IN, true);
                 usb_drv_reset_endpoint(EP_OUT, false);
