@@ -1438,13 +1438,19 @@ static void handle_scsi_ready(struct command_block_wrapper* cbw)
                 logf("scsi load/eject");
                 if((cbw->command_block[4] & 0x01) == 0) /* Don't start */
                 {
-#ifdef HAVE_STORAGE_FLUSH
                     /* The host stops or ejects the unit when it is done with
                      * it - "safely remove" - and may cut power next. Commit
                      * what the storage driver still holds in RAM, such as a
-                     * flash translation layer's part-written pages. */
-                    storage_flush();
-#endif
+                     * flash translation layer's part-written pages, and the
+                     * drive's own cache. A flush that failed fails the stop:
+                     * the host isn't told it is safe, and the unit stays. */
+                    if(flush_drive()) {
+                        send_csw(UMS_STATUS_FAIL);
+                        cur_sense_data.sense_key=SENSE_MEDIUM_ERROR;
+                        cur_sense_data.asc=ASC_WRITE_ERROR;
+                        cur_sense_data.ascq=0;
+                        break;
+                    }
                     if((cbw->command_block[4] & 0x02) != 0) /* eject */
                     {
                         logf("scsi eject");
