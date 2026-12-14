@@ -1314,6 +1314,9 @@ const int volume_steps[VOLUME_STEPS] = {
     -46
 };
 #define NIGHT_VOLUME_DEFAULT 0
+/* the top of Night Mode's saved limit and volume (night old limit, night old
+   volume), which a config's load clamps to: +12 dB is Volume Limit Off */
+#define NIGHT_OLD_DB_MAX 12
 #else
 /* the WM8758's scale of -90 to 0 dB (iPod Video), the whole dB nearest the exact
    curve: the fixed point's but at 10%, -53 against -54, and still rising there */
@@ -1322,6 +1325,9 @@ const int volume_steps[VOLUME_STEPS] = {
     -53, -66
 };
 #define NIGHT_VOLUME_DEFAULT -13
+#endif
+#ifndef NIGHT_OLD_DB_MAX
+#define NIGHT_OLD_DB_MAX 6
 #endif
 
 /* Volume limiter: "volume limit: -8,73", its volume in dB and its step of the
@@ -1974,9 +1980,9 @@ const struct settings_list settings[] = {
     INT_SETTING(F_BANFROMQS, night_old_brightness, LANG_NIGHT_MODE, 0, "night old brightness",
                 UNIT_INT, 0, 255, 1, NULL, NULL, NULL),
     INT_SETTING(F_BANFROMQS, night_old_limit, LANG_NIGHT_MODE, 0, "night old limit", UNIT_DB,
-                -90, 6, 1, NULL, NULL, NULL),
+                -90, NIGHT_OLD_DB_MAX, 1, NULL, NULL, NULL),
     INT_SETTING(F_BANFROMQS, night_old_volume, LANG_NIGHT_MODE, 0, "night old volume", UNIT_DB,
-                -90, 6, 1, NULL, NULL, NULL),
+                -90, NIGHT_OLD_DB_MAX, 1, NULL, NULL, NULL),
     INT_SETTING(F_BANFROMQS, night_old_limit_step, LANG_NIGHT_MODE, VOLUME_LIMIT_NONE,
                 "night old limit step", UNIT_INT, 1, VOLUME_LIMIT_NONE, 1, NULL, NULL, NULL),
 #if defined(HAVE_ALBUMART) && (LCD_DEPTH >= 16)
