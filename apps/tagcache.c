@@ -7096,8 +7096,14 @@ ucschar_t tagcache_initial(int tag, long seek)
 
 /* A commit on disk until it is done. While it builds the new files, a
    reboot undoes it, and the temporary file is committed again; once it puts
-   them in place, a reboot finishes that. */
+   them in place, a reboot finishes that, or drops the database if a cut lost
+   one of them (commit_swap()). */
 enum { JOURNAL_BUILDING = 1, JOURNAL_SWAPPING };
+
+/* Room for the files the swap puts in place, by place (swap_names()): the
+   master, the sorted tags' files in the tags' order, the Sort file and the
+   order's mark */
+#define SWAP_FILES 16
 
 struct commit_journal
 {
@@ -7108,7 +7114,17 @@ struct commit_journal
        none, and their headers */
     int32_t size[TAG_COUNT];
     struct tagcache_header hdr[TAG_COUNT];
+    /* An older firmware's journal ends here. What the swap puts in place:
+       the new master's commit id, and each new file's size, -1 for none */
+    int32_t commitid;
+    int32_t new_size[SWAP_FILES];
 };
+#define JOURNAL_OLD_SIZE ((ssize_t)offsetof(struct commit_journal, commitid))
+
+/* in one sector, as it is written over at the swap */
+_Static_assert(sizeof(struct commit_journal) <= 512
+               && __builtin_popcountll(TAGCACHE_SORTED_TAGS) + 3 <= SWAP_FILES,
+               "the commit's journal outgrew its sector");
 
 static bool write_journal(const struct commit_journal *j)
 {
@@ -7120,32 +7136,130 @@ static bool write_journal(const struct commit_journal *j)
     return ok;
 }
 
-/* puts the new files in place of the old ones, and lets the temporary file
-   go */
-static bool commit_swap(void)
+/* the swap's file i under its new name and its own; false for none */
+static bool swap_names(int i, char *from, char *to, size_t size)
 {
-    char from[32], to[32];
-
-    if (rename_db_file(TAGCACHE_FILE_MASTER_NEW, TAGCACHE_FILE_MASTER) < 0
-        && errno != ENOENT)
-        return false;
-    for (int tag = 0; tag < TAG_COUNT; tag++)
+    const char *new_name = TAGCACHE_FILE_MASTER_NEW;
+    const char *name = TAGCACHE_FILE_MASTER;
+    for (int tag = 0; i > 0 && tag < TAG_COUNT; tag++)
     {
-        if (!TAGCACHE_IS_SORTED(tag))
-            continue;
-        snprintf(from, sizeof(from), TAGCACHE_FILE_INDEX_NEW, tag);
-        snprintf(to, sizeof(to), TAGCACHE_FILE_INDEX, tag);
-        if (rename_db_file(from, to) < 0 && errno != ENOENT)
-            return false;
+        if (TAGCACHE_IS_SORTED(tag) && --i == 0)
+        {
+            snprintf(from, size, TAGCACHE_FILE_INDEX_NEW, tag);
+            snprintf(to, size, TAGCACHE_FILE_INDEX, tag);
+            return true;
+        }
     }
 #ifdef TAGCACHE_SORT_FIELDS
-    if (rename_db_file(TAGCACHE_FILE_SORT_NEW, TAGCACHE_FILE_SORT) < 0
-        && errno != ENOENT)
-        return false;
-    if (rename_db_file(TAGCACHE_FILE_ORDER_NEW, TAGCACHE_FILE_ORDER) < 0
-        && errno != ENOENT)
-        return false;
+    if (i == 1)
+    {
+        new_name = TAGCACHE_FILE_SORT_NEW;
+        name = TAGCACHE_FILE_SORT;
+    }
+    else if (i == 2)
+    {
+        new_name = TAGCACHE_FILE_ORDER_NEW;
+        name = TAGCACHE_FILE_ORDER;
+    }
+    else
 #endif
+    if (i != 0)
+        return false;
+    snprintf(from, size, "%s", new_name);
+    snprintf(to, size, "%s", name);
+    return true;
+}
+
+/* -1 for none */
+static off_t swap_file_size(const char *name)
+{
+    int fd = open_db_fd(name, O_RDONLY);
+    if (fd < 0)
+        return -1;
+    const off_t size = ffilesize(fd);
+    close(fd);
+    return size;
+}
+
+/* Each file the swap put in place is the commit's: its size, and the
+   master's commit id. The order's mark has its own (order_mark_follow()),
+   and the database stands without it. */
+static bool swap_whole(const struct commit_journal *j)
+{
+    char from[32], to[32];
+    for (int i = 0; i < SWAP_FILES; i++)
+    {
+        if (j->new_size[i] < 0 || !swap_names(i, from, to, sizeof(to)))
+            continue;
+#ifdef TAGCACHE_SORT_FIELDS
+        if (!strcmp(to, TAGCACHE_FILE_ORDER))
+            continue;
+#endif
+        int fd = open_db_fd(to, O_RDONLY);
+        if (fd < 0)
+            return false;
+        struct master_header mh;
+        const bool ok = ffilesize(fd) == j->new_size[i]
+            && (i != 0 || (read_master_header(fd, &mh) == sizeof(mh)
+                           && mh.commitid == j->commitid));
+        close(fd);
+        if (!ok)
+            return false;
+    }
+    return true;
+}
+
+static void remove_new_files(void)
+{
+    char from[32], to[32];
+    for (int i = 0; i < SWAP_FILES; i++)
+        if (swap_names(i, from, to, sizeof(to)))
+            remove_db_file(from);
+}
+
+/* A commit a cut left neither undone nor whole, as with a file lost: the
+   database goes as Initialize Now removes it, the scan's files too, which
+   would make a library of their songs alone. The first build makes it
+   again: first_build_due() at this boot, else the import of the next boot
+   (tagcache_init()), or the database screen's question. */
+static void commit_drop(void)
+{
+    logf("commit cut short, its files lost: the database goes");
+    health_note("library commit: a file lost to a cut, the database removed"
+                " to be built again");
+    remove_new_files();
+    remove_files();
+    remove_scan_files();
+    remove_db_file(TAGCACHE_FILE_JOURNAL);
+}
+
+/* Puts the new files in place of the old ones, and lets the temporary file
+   go. Not by a rename over the old one: a cut inside that one left the name
+   twice, or the old file alone with the new one lost (fat.c's
+   add_dir_entry()), and the next boot took either for done, the old file
+   then read with the new ones. The old one goes first; a new one already
+   gone was put in place before a cut, or lost by one, which the check after
+   tells. A failure or a file not the commit's drops the database rather
+   than leave the files mixed. */
+static bool commit_swap(const struct commit_journal *j)
+{
+    char from[32], to[32];
+    for (int i = 0; i < SWAP_FILES; i++)
+    {
+        if (!swap_names(i, from, to, sizeof(to)) || swap_file_size(from) < 0)
+            continue;
+        if ((remove_db_file(to) < 0 && errno != ENOENT)
+            || rename_db_file(from, to) < 0)
+        {
+            commit_drop();
+            return false;
+        }
+    }
+    if (!swap_whole(j))
+    {
+        commit_drop();
+        return false;
+    }
     remove_scan_files();
     remove_db_file(TAGCACHE_FILE_JOURNAL);
     return true;
@@ -7157,18 +7271,7 @@ static void commit_undo(const struct commit_journal *j)
 {
     char name[32];
 
-    remove_db_file(TAGCACHE_FILE_MASTER_NEW);
-    for (int tag = 0; tag < TAG_COUNT; tag++)
-    {
-        if (!TAGCACHE_IS_SORTED(tag))
-            continue;
-        snprintf(name, sizeof(name), TAGCACHE_FILE_INDEX_NEW, tag);
-        remove_db_file(name);
-    }
-#ifdef TAGCACHE_SORT_FIELDS
-    remove_db_file(TAGCACHE_FILE_SORT_NEW);
-    remove_db_file(TAGCACHE_FILE_ORDER_NEW);
-#endif
+    remove_new_files();
 
     if (j && j->fresh)
         remove_files();
@@ -7196,21 +7299,28 @@ static void commit_undo(const struct commit_journal *j)
     remove_db_file(TAGCACHE_FILE_JOURNAL);
 }
 
-/* Undoes or finishes a commit a reboot cut short */
+/* Undoes or finishes a commit a reboot cut short. An older firmware's
+   journal of a swap, which renamed over the old files, has no sizes to
+   check what it left by: the database is dropped. */
 static void commit_recover(void)
 {
     struct commit_journal j;
     int fd = open_db_fd(TAGCACHE_FILE_JOURNAL, O_RDONLY);
     if (fd < 0)
         return;
-    bool whole = read(fd, &j, sizeof(j)) == sizeof(j)
-                 && j.magic == TAGCACHE_MAGIC;
+    const ssize_t got = read(fd, &j, sizeof(j));
     close(fd);
+    const bool whole = got >= JOURNAL_OLD_SIZE && j.magic == TAGCACHE_MAGIC;
 
     logf("commit cut short, %s", whole && j.state == JOURNAL_SWAPPING ?
          "finishing it" : "undoing it");
     if (whole && j.state == JOURNAL_SWAPPING)
-        commit_swap();
+    {
+        if (got == sizeof(j))
+            commit_swap(&j);
+        else
+            commit_drop();
+    }
     else
         commit_undo(whole ? &j : NULL);
 }
@@ -7931,12 +8041,20 @@ static bool commit(void)
         if (!master_written)
             goto commit_error;
 
-        /* all written: from here on, a reboot finishes the commit */
+        /* all written: from here on, a reboot finishes the commit, and
+           checks it by what was written */
         journal.state = JOURNAL_SWAPPING;
+        journal.commitid = tcmh.commitid;
+        for (i = 0; i < SWAP_FILES; i++)
+        {
+            char from[32], to[32];
+            journal.new_size[i] = swap_names(i, from, to, sizeof(to)) ?
+                                  swap_file_size(from) : -1;
+        }
         if (!write_journal(&journal))
             goto commit_error;
         journal_written = false;
-        if (!commit_swap())
+        if (!commit_swap(&journal))
             goto commit_error;
 #ifdef TAGCACHE_SORT_FIELDS
         initials_commit = tcmh.commitid;

@@ -1734,6 +1734,176 @@ static bool scan_post(char *verdict, size_t max)
     return !bad;
 }
 
+/** The database's commit (apps/tagcache.c, extract.py --tagcache): its new
+    files put in place of the old ones, the master first. After a cut the
+    next boot finishes that, or drops the database for the first build to
+    make again; never the old file of one name with the new of another. **/
+#include "tagcache_fns.c"
+
+#ifdef HAVE_SWAP_WHOLE
+#define DB_OLD_ID 6
+#define DB_NEW_ID 7
+#define DB_NAMES_SIZE 2500  /* tag_filename's, written to in place */
+
+/* the swap's file i, old or new: its size and seed. Some sorted files are
+   as long as before, which their size can't tell apart. */
+static long db_size(int i, bool new)
+{
+    return 1000 + i * 37 + (new && i % 3 ? 64 * i : 0);
+}
+
+static unsigned db_seed(int i, bool new)
+{
+    return 40 + 2 * i + new;
+}
+
+/* a file of the database, the master's header first with its commit id */
+static void db_put(const char *name, long size, unsigned seed, int commitid)
+{
+    static char buf[8192];
+    char path[MAX_PATH];
+    bytes(buf, size, seed, 0);
+    if (commitid >= 0)
+    {
+        struct master_header mh = { { TAGCACHE_MAGIC, 0, 10 }, 1, commitid,
+                                    0, sizeof mh, 0 };
+        memcpy(buf, &mh, sizeof mh);
+    }
+    snprintf(path, sizeof path, ROCKBOX_DIR "/%s", name);
+    int fd = open(path, O_CREAT|O_TRUNC|O_WRONLY, 0666);
+    if (fd < 0 || write(fd, buf, size) != size || close(fd) < 0)
+        fail(path);
+}
+
+/* 1 if it is that one, 0 if missing, -1 if it holds something else */
+static int db_is(const char *name, long size, unsigned seed, int commitid)
+{
+    static char got[8192], want[8192];
+    char path[MAX_PATH];
+    snprintf(path, sizeof path, ROCKBOX_DIR "/%s", name);
+    long n = get_file(path, got, sizeof got);
+    if (n < 0)
+        return 0;
+    bytes(want, size, seed, 0);
+    if (commitid >= 0)
+    {
+        struct master_header mh = { { TAGCACHE_MAGIC, 0, 10 }, 1, commitid,
+                                    0, sizeof mh, 0 };
+        memcpy(want, &mh, sizeof mh);
+    }
+    return n == size && !memcmp(got, want, size) ? 1 : -1;
+}
+
+/* old files in place, new ones beside them, the scan's file and the
+   journal of the swap as commit() writes it: whole, or as an older
+   firmware's, which ends before the sizes */
+static void db_setup(bool old_journal)
+{
+    char from[32], to[32];
+    setup_common();
+    for (int i = 0; i < SWAP_FILES; i++)
+    {
+        if (!swap_names(i, from, to, sizeof to))
+            continue;
+        db_put(to, db_size(i, false), db_seed(i, false), i ? -1 : DB_OLD_ID);
+        db_put(from, db_size(i, true), db_seed(i, true), i ? -1 : DB_NEW_ID);
+    }
+    snprintf(to, sizeof to, TAGCACHE_FILE_INDEX, tag_filename);
+    db_put(to, DB_NAMES_SIZE, 30, -1);
+    db_put(TAGCACHE_FILE_TEMP, 3000, 31, -1);
+
+    struct commit_journal j;
+    memset(&j, 0, sizeof j);
+    j.magic = TAGCACHE_MAGIC;
+    j.state = JOURNAL_SWAPPING;
+    j.commitid = DB_NEW_ID;
+    for (int i = 0; i < SWAP_FILES; i++)
+        j.new_size[i] = swap_names(i, from, to, sizeof to) ?
+                        swap_file_size(from) : -1;
+    if (old_journal)
+    {
+        int fd = open_db_fd(TAGCACHE_FILE_JOURNAL, O_WRONLY | O_CREAT);
+        if (fd < 0 || write(fd, &j, JOURNAL_OLD_SIZE) != JOURNAL_OLD_SIZE
+            || close(fd) < 0)
+            fail("journal");
+    }
+    else if (!write_journal(&j))
+        fail("journal");
+}
+
+static void db_swap_setup(void)
+{
+    db_setup(false);
+}
+
+static void db_old_setup(void)
+{
+    db_setup(true);
+}
+
+/* commit()'s swap, with the journal it holds in memory */
+static void db_swap_action(void)
+{
+    struct commit_journal j;
+    int fd = open_db_fd(TAGCACHE_FILE_JOURNAL, O_RDONLY);
+    if (fd < 0 || read(fd, &j, sizeof j) != sizeof j || close(fd) < 0)
+        fail("journal");
+    commit_swap(&j);
+}
+
+/* the boot's */
+static void db_recover_action(void)
+{
+    commit_recover();
+}
+
+/* After the next boot's recovery: "new", every file the commit's, or
+   "dropped", the master and the tag files gone (the Sort file and the
+   order's mark may stay, old or new); nothing of the swap left over. The
+   order's mark may be lost to a cut in its rename: the database stands
+   without it, which is sorted again ("new, no order"). */
+static bool db_post(char *verdict, size_t max)
+{
+    char from[32], to[32], names[32], states[SWAP_FILES + 1];
+    commit_recover();
+    bool all_new = true, dropped = true, order_lost = false;
+    int n = 0;
+    for (int i = 0; i < SWAP_FILES; i++)
+    {
+        if (!swap_names(i, from, to, sizeof to))
+            continue;
+        const int id = i ? -1 : DB_NEW_ID, old_id = i ? -1 : DB_OLD_ID;
+        const bool may_stay = !strcmp(to, TAGCACHE_FILE_SORT)
+                              || !strcmp(to, TAGCACHE_FILE_ORDER);
+        char c = swap_file_size(from) >= 0 ? 'N' /* .new left */ :
+            db_is(to, db_size(i, true), db_seed(i, true), id) > 0 ? 'n' :
+            db_is(to, db_size(i, false), db_seed(i, false), old_id) > 0 ?
+            'o' : swap_file_size(to) < 0 ? '-' : '?';
+        states[n++] = c;
+        if (!strcmp(to, TAGCACHE_FILE_ORDER) && c == '-')
+            order_lost = true;
+        else
+            all_new = all_new && c == 'n';
+        dropped = dropped && (c == '-' || (may_stay && (c == 'n' || c == 'o')));
+    }
+    states[n] = '\0';
+    snprintf(names, sizeof names, TAGCACHE_FILE_INDEX, tag_filename);
+    const int names_are = db_is(names, DB_NAMES_SIZE, 30, -1);
+    const bool left = swap_file_size(TAGCACHE_FILE_JOURNAL) >= 0
+                      || swap_file_size(TAGCACHE_FILE_TEMP) >= 0;
+    if (!left && all_new && names_are > 0)
+        return snprintf(verdict, max, order_lost ? "new, no order" : "new"),
+               true;
+    if (!left && dropped && names_are == 0)
+        return snprintf(verdict, max, "dropped"), true;
+    /* master, sorted tags, Sort, order: n new, o old, - none, N .new left,
+       ? something else */
+    snprintf(verdict, max, "mixed %s, names %d%s", states, names_are,
+             left ? ", journal or scan file left" : "");
+    return false;
+}
+#endif /* HAVE_SWAP_WHOLE */
+
 static bool no_post(char *verdict, size_t max)
 {
     verdict[0] = '\0';
@@ -1806,6 +1976,11 @@ static const struct scenario
     { "remove-cross",   remove_cross_setup, remove_cross_action,
                         remove_cross_post },
     { "scan-checkpoint", setup_common,  scan_action,     scan_post },
+#ifdef HAVE_SWAP_WHOLE
+    { "db-swap",        db_swap_setup,  db_swap_action,  db_post },
+    { "db-swap-boot",   db_swap_setup,  db_recover_action, db_post },
+    { "db-swap-old",    db_old_setup,   db_recover_action, db_post },
+#endif
 };
 
 static const struct scenario *find(const char *name)

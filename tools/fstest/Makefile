@@ -48,7 +48,16 @@ $(O)/settings_fns.c: $(SRC)/apps/settings.c $(FILE_WRITE) $(HERE)extract.py \
 		| $(O)
 	python3 -I $(HERE)extract.py $< $@ $(FILE_WRITE)
 
-$(O)/fstest.o: $(HERE)fstest.c $(O)/settings_fns.c $(HERE)host.h | $(O)
+# and the database commit's swap of tagcache.c, in a tree whose swap checks
+# what it put in place (an empty file otherwise)
+TAGCACHE := $(wildcard $(SRC)/apps/tagcache.c)
+
+$(O)/tagcache_fns.c: $(TAGCACHE) $(HERE)extract.py | $(O)
+	$(if $(TAGCACHE),python3 -I $(HERE)extract.py --tagcache $(TAGCACHE) \
+		$(SRC)/apps/tagcache.h $@,: > $@)
+
+$(O)/fstest.o: $(HERE)fstest.c $(O)/settings_fns.c $(O)/tagcache_fns.c \
+		$(HERE)host.h $(HERE)tagcache_host.h | $(O)
 	$(CC) $(CFLAGS) -Wall $(RBFLAGS) -I$(O) -I$(HERE) -c -o $@ $<
 
 $(O)/stubs.o: $(HERE)stubs.c $(HERE)host.h | $(O)
