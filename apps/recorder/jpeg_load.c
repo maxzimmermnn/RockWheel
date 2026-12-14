@@ -2120,7 +2120,8 @@ static struct img_part *store_row_jpeg(void *jpeg_args)
                 int s, r; /* huffman values */
                 struct derived_tbl* dctbl =
                     &p_jpeg->dc_derived_tbls[p_jpeg->scanheader[ci].DC_select];
-                struct derived_tbl* actbl =
+                /* progressive: none, its AC table may be any of 0..15 */
+                struct derived_tbl* actbl = p_jpeg->progressive ? NULL :
                     &p_jpeg->ac_derived_tbls[p_jpeg->scanheader[ci].AC_select];
                 const int16_t *qt = p_jpeg->quanttable[
                     p_jpeg->frameheader[ci].quanttable_select];
@@ -2363,6 +2364,10 @@ static void decode_scan(struct jpeg *p_jpeg)
     int restart = p_jpeg->restart_interval;
     int i, mx, my, bx, by;
 
+    if (p_jpeg->scan_ss)
+        for (i = 0; i < ns; i++)
+            if (p_jpeg->scanheader[p_jpeg->scan_ci[i]].AC_select > 1)
+                return; /* only AC tables 0 and 1 are kept (see DHT) */
     if (ns == 1)
     {   /* non-interleaved: one block per MCU, over the component's own
            blocks rather than whole MCUs (T.81 A.2.2) */
@@ -2462,6 +2467,7 @@ static int decode_prog_scans(struct jpeg *p_jpeg, int need)
                 done |= have;
         }
         else if (quarter && p_jpeg->scan_ah == 0 && (have & need & done)
+              && p_jpeg->scan_ns == 1 /* T.81 G.1.1.1.1: AC scans have one */
               && p_jpeg->scan_ss <= COEF_LAST(p_jpeg, p_jpeg->scan_ci[0])
               && p_jpeg->scanheader[p_jpeg->scan_ci[0]].AC_select <= 1)
             decode_scan(p_jpeg); /* AC first pass, one component */
