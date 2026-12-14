@@ -1467,6 +1467,13 @@ void shutdown_hw(enum shutdown_type sd_type)
         if (storage_disk_is_active())
             storage_spindown(1);
     }
+#ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
+    /* the flash keeps its power while the screen is lit, as it is now:
+       below a safe level too it's told to sleep, or the wait below lasts
+       until the forced power off and the card is cut without a standby */
+    else if (storage_disk_is_active())
+        storage_spindown(1);
+#endif
 
     audiohw_close();
 
