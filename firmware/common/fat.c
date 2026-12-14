@@ -296,6 +296,10 @@ static struct bpb
 static uint8_t fat_bounce_buffers[NUM_VOLUMES][BOUNCE_SECTOR_SIZE*FAT_BOUNCE_SECTORS] STORAGE_ALIGN_ATTR;
 #define FAT_BOUNCE_BUFFER(bpb) \
     (fat_bounce_buffers[IF_MV_VOL((bpb)->volume)])
+/* held from the copy into a bounce buffer to the copy out of it: two
+   threads on two files would otherwise share it while one of them waits
+   for its transfer */
+static struct mutex fat_bounce_mutex;
 #endif
 
 #define IS_FAT_SECTOR(bpb, sector) \
@@ -3143,6 +3147,8 @@ static long transfer(struct bpb *fat_bpb, sector_t start, long count,
         while(count > 0) {
             int xfer_count = MIN(count*LOG_SECTOR_SIZE(fat_bpb), (FAT_BOUNCE_SECTORS * BOUNCE_SECTOR_SIZE)) / LOG_SECTOR_SIZE(fat_bpb);
 
+            mutex_lock(&fat_bounce_mutex);
+
             if(write) {
                 memcpy(xfer_buf, buf, xfer_count * LOG_SECTOR_SIZE(fat_bpb));
                 rc = storage_write_sectors(IF_MD(fat_bpb->drive,)
@@ -3152,6 +3158,8 @@ static long transfer(struct bpb *fat_bpb, sector_t start, long count,
                                           start + fat_bpb->startsector, xfer_count, xfer_buf);
                 memcpy(buf, xfer_buf, xfer_count * LOG_SECTOR_SIZE(fat_bpb));
             }
+
+            mutex_unlock(&fat_bounce_mutex);
 
             if(rc < 0)
                 break;
@@ -4182,6 +4190,16 @@ void fat_empty_fat_direntry(struct fat_direntry *entry)
 
 void fat_init(void)
 {
+#ifdef STORAGE_NEEDS_BOUNCE_BUFFER
+    /* once: this runs again at each disk_mount_all() */
+    static bool bounce_mutex_ready = false;
+    if (!bounce_mutex_ready)
+    {
+        mutex_init(&fat_bounce_mutex);
+        bounce_mutex_ready = true;
+    }
+#endif
+
     dc_lock_cache();
 
     /* mark the possible volumes as not mounted */
