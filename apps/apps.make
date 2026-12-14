@@ -34,3 +34,11 @@ $(BUILDDIR)/apps/genlang-features:  $(BUILDDIR)/apps/features
 	$(call PRINTS,GEN $(subst $(BUILDDIR)/,,$@))tr \\n : < $< > $@
 
 ASMDEFS_SRC += $(APPSDIR)/core_asmdefs.c
+
+# ipod6g: the JPEG decoder and the scaler at -O2 rather than -Os, about 3 KB
+# more code. They make the covers at Updating Library (Cover Flow calls the
+# core's, rb->clip_jpeg_fd) and the playlists' covers.
+ifeq ($(MODELNAME),ipod6g)
+$(BUILDDIR)/apps/recorder/jpeg_load.o $(BUILDDIR)/apps/recorder/resize.o: \
+	CFLAGS += -O2
+endif
