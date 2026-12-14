@@ -130,6 +130,8 @@ static unsigned headers_unknown;
 /* the covers of songs outside the library (load_covers()) */
 #define COVERS_KEY   LP_DIR "/covers.key"
 #define COVERS_PIX   LP_DIR "/covers.pix"
+/* the album whose picture is being decoded (cover_make()) */
+#define COVERS_MAKING LP_DIR "/covers.mak"
 #endif
 
 /* Playlists' rows with their covers (Playlist Covers), kept as an index's
@@ -2530,6 +2532,7 @@ static void remove_gone(void)
 #ifdef HAVE_RW_PLAYLIST_FILE_COVERS
                     || !strcasecmp(e->d_name, COVERS_KEY + sizeof(LP_DIR))
                     || !strcasecmp(e->d_name, COVERS_PIX + sizeof(LP_DIR))
+                    || !strcasecmp(e->d_name, COVERS_MAKING + sizeof(LP_DIR))
 #endif
                     || !strcasecmp(e->d_name, LP_PLAYING + sizeof(LP_DIR))
                     || !strcasecmp(e->d_name, LP_PLAYING2 + sizeof(LP_DIR))
@@ -3537,6 +3540,52 @@ static int32_t covers_keep(uint64_t album, const fb_data *pixels)
     return slot;
 }
 
+/* The album whose picture is being decoded, written before the decoder
+   runs and cleared after it: one that crashed or hung the decoder is found
+   here at the next boot, and after two such boots given up, kept as
+   COVER_BAD. This target has no crash record nor hang catcher to tell a
+   crash from a reset or a power loss, so each counts as a strike. Every
+   boot's Updating Library makes the covers, and else crashed at the same
+   picture every time. */
+#define COVERS_MAKING_TRIES 2
+struct covers_making {
+    uint64_t album;
+    uint32_t tries;
+    uint32_t unused;
+};
+
+/* true if album's picture is to be decoded, its try written first */
+static bool covers_making_begin(uint64_t album)
+{
+    struct covers_making m = { 0, 0, 0 };
+    mkdir(LP_DIR);
+    const int fd = open(COVERS_MAKING, O_RDWR | O_CREAT, 0666);
+    if (fd < 0)
+        return true;
+    if (read(fd, &m, sizeof(m)) != sizeof(m) || m.album != album)
+        m = (struct covers_making){ .album = album, .tries = 0 };
+    const bool go = m.tries < COVERS_MAKING_TRIES;
+    if (go)
+    {
+        m.tries++;
+        if (lseek(fd, 0, SEEK_SET) == 0)
+            write(fd, &m, sizeof(m));
+    }
+    close(fd);
+    return go;
+}
+
+/* none being decoded */
+static void covers_making_end(void)
+{
+    const struct covers_making m = { 0, 0, 0 };
+    const int fd = open(COVERS_MAKING, O_WRONLY);
+    if (fd < 0)
+        return;
+    write(fd, &m, sizeof(m));
+    close(fd);
+}
+
 /* The cover of album k made of its song's picture, into memory and kept */
 static void cover_make(int k)
 {
@@ -3553,6 +3602,13 @@ static void cover_make(int k)
         decoded = true;
         struct bitmap bm = { .width = COVER_BIG, .height = COVER_BIG,
                              .data = (unsigned char *)room };
+        if (!covers_making_begin(cover->album))
+        {
+            health_note("playlists: a picture given up, as its decoding "
+                        "ended %d boots: %s", COVERS_MAKING_TRIES,
+                        file_song_path(cover->song));
+            goto given_up;
+        }
         cpu_boost(true);
         const int rc = clip_jpeg_fd(fd, info.pic_type & ~AA_CLEAR_FLAGS_MASK,
                                     info.pic_size, &bm, size,
@@ -3561,6 +3617,7 @@ static void cover_make(int k)
         cpu_boost(false);
         made = rc > 0 && bm.width == COVER_BIG && bm.height == COVER_BIG;
     }
+given_up:
     if (fd >= 0)
         close(fd);
     if (made)
@@ -3578,6 +3635,7 @@ static void cover_make(int k)
                                          made ? (const fb_data *)room : NULL);
         cover->state = !made ? COVER_BAD : slot >= 0 ? slot : COVER_SHOWN;
         cover->in_memory = made;
+        covers_making_end();
     }
     lp.cover_todo--;
     const long ticks = current_tick - start;
