@@ -1,0 +1,87 @@
+--- a/apps/plugins/pictureflow/pictureflow.c	2026-12-14 23:32:14
++++ b/apps/plugins/pictureflow/pictureflow.c	2026-12-14 23:38:15
+@@ -325,6 +325,10 @@
+    as the covers slowed down they stood still and jumped by turns. The column
+    an edge is in shows the cover as much as the cover covers of it, mixed with
+    what is behind it, another cover mostly (render_strips()). */
++#ifdef SIMULATOR
++#define PF_JITTER_DUMP
++static bool dump_mip = true, dump_aa = true;
++#endif
+ #if defined(HAVE_RW_PF_SIDE_EDGE_AA) && LCD_DEPTH == 16 \
+     && LCD_PIXELFORMAT == RGB565 && !defined(USEGSLIB)
+ #define PF_SIDE_EDGE_AA
+@@ -4645,6 +4649,9 @@
+             s->aa_r = s->share_r < 256;
+         }
+     }
++#ifdef PF_JITTER_DUMP
++    if (!dump_aa) s->aa_l = s->aa_r = false;
++#endif
+ #endif
+     slide_cols_count++;
+ }
+@@ -4662,6 +4669,9 @@
+     const int n = slide_cols_count;
+     add_picture(slide, bmp, alpha, DISPLAY_OFFS, true);
+     /* a cover's, the columns turned away taking it (render_slide_columns()) */
++#ifdef PF_JITTER_DUMP
++    if (!dump_mip) mip = false;
++#endif
+     if (mip && slide_cols_count > n)
+         slide_cols[n].mip = (const pix_t *)(bmp + 1)
+                             + bmp->width * bmp->height;
+@@ -8261,6 +8271,53 @@
+         else
+             show_frame_now();
+ #endif
++#ifdef PF_JITTER_DUMP
++        if (pf_state == pf_idle && rb->file_exists("/pfdump.go")) {
++            rb->remove("/pfdump.go");
++            set_current_slide(number_of_slides / 2);
++            render_all_slides();
++            rb->sleep(HZ * 5);
++            rb->mkdir("/pfdump");
++            const int base = center_index;
++            for (int cfg = 0; cfg < 4; cfg++) {
++                dump_mip = cfg & 1; dump_aa = cfg & 2;
++                for (int k = 0; k < 64; k++) {
++                    step = 1; target = base + 1; seeking = false; roll_speed = 0;
++                    slide_frame = (base << 16) + 4096 + k * 384 - 1;
++                    anim_part = 0;
++                    update_scroll_animation();
++                    render_all_slides();
++                    char name[64];
++                    rb->snprintf(name, sizeof name, "/pfdump/c%d_%03d.raw", cfg, k);
++                    int fd = rb->open(name, O_WRONLY|O_CREAT|O_TRUNC, 0666);
++                    rb->write(fd, buffer, LCD_WIDTH * LCD_HEIGHT * sizeof(pix_t));
++                    rb->close(fd);
++                }
++            }
++            for (int cfg = 0; cfg < 4; cfg++) {
++                dump_mip = cfg & 1; dump_aa = cfg & 2;
++                set_current_slide(base);
++                render_all_slides();
++                char name[64];
++                rb->snprintf(name, sizeof name, "/pfdump/idle%d.raw", cfg);
++                int fd = rb->open(name, O_WRONLY|O_CREAT|O_TRUNC, 0666);
++                rb->write(fd, buffer, LCD_WIDTH * LCD_HEIGHT * sizeof(pix_t));
++                rb->close(fd);
++            }
++            dump_mip = dump_aa = true;
++            set_current_slide(base);
++            rb->sleep(HZ * 10);
++            {
++                int n = 0, i = pf_sldcache.used, j = 0;
++                if (i != -1) do { n++; i = pf_sldcache.cache[i].next; j++; }
++                    while (i != pf_sldcache.used && j < SLIDE_CACHE_SIZE);
++                int fd = rb->open("/pfdump/count.txt", O_WRONLY|O_CREAT|O_TRUNC, 0666);
++                rb->fdprintf(fd, "slides cached %d of %d, buf %ld\n", n, number_of_slides, (long)pf_idx.buf_sz);
++                rb->close(fd);
++            }
++            rb->splash(HZ, "dumped");
++        }
++#endif
+         bool drawn = true;
+         /* still, the covers or the tracks: drawn again only for a change */
+         static int shown_state;

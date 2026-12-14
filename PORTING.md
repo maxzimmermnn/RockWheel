@@ -751,3 +751,33 @@ geprüft; vorher lief `a1d5e22f8b`). Zip über `.rockbox` entpackt, alle 750 Dat
 geprüft; `config.cfg`, Datenbank, Cover und `health.log` unverändert. 5028 `._*`-Dateien
 von macOS auf dem Volume entfernt, ausgeworfen. Die Prüfungen am Gerät stehen oben unter
 „Am Gerät zu prüfen (neue Firmware von `review-fixes`)“.
+
+## Cover Flow: ruhigeres Auslaufen (2026-12-14, Branch `cf-smooth`)
+
+Beim langsamen Auslaufen zitterten die seitlichen Cover. Zwei Ursachen, zwei Commits, jeder
+hinter eigenem Makro in `ipod6g.h` (einzeln abschaltbar):
+
+| Commit | Makro | Änderung |
+|---|---|---|
+| `b2e8890d87` | `HAVE_RW_PF_SIDE_MIP` | Jedes Cover bekommt beim Laden eine halb so breite, gemittelte Kopie. Spalten, in denen das gedrehte Cover mehr als 1,5 Cover-Spalten pro Bildschirmspalte zusammendrückt, nehmen die Kopie (Entscheidung pro Spalte, das Cover in der Mitte bleibt scharf). |
+| `fc3a17aea5` | `HAVE_RW_PF_SIDE_EDGE_AA` | Linke und rechte Kante jedes Covers auf 1/256 Spalte genau: die Randspalte wird nach dem Zeichnen mit dem Cover dahinter gemischt (nicht mit dem Hintergrund, das gäbe Trennlinien). |
+
+Messung im Simulator (`review/repro/cf-smooth/`: Frame-Dump-Patch, Skripte, `analyze.py`):
+64 Frames eines langsamen Schritts in 1/170-Cover-Schritten, Summe der zweiten zeitlichen
+Differenz (Zittern, nicht Bewegung) je Frame:
+
+| | links | rechts (mit Streifen-Covern) |
+|---|---|---|
+| vorher | 219 | 428 |
+| A | 202 | 164 |
+| B | 180 | 412 |
+| A+B | 162 | 135 |
+
+- Stillstand: das mittlere Cover ist bitgleich wie vorher; B ändert dann nur die 4
+  Außenkanten-Spalten, A die Seitencover (weicher).
+- Speicher: im Simulator (1,75 MB Puffer) bleiben 29 statt 42 Cover im Cache (sichtbar
+  sind 11).
+- `ipodvideo`: `pictureflow.o` hat denselben Code wie vorher.
+
+Am Gerät zu prüfen: Zittern beim Auslaufen, „Display FPS“ (bisher etwa 42/21), schnelles
+kinetisches Scrollen (keine leeren Cover). Zurücknehmen: Makro in `ipod6g.h` auskommentieren.

@@ -1,0 +1,4 @@
+wait 30000
+waitidle 5000 240000
+dump
+quit
