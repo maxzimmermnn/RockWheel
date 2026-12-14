@@ -781,3 +781,8 @@ Differenz (Zittern, nicht Bewegung) je Frame:
 
 Am Gerät zu prüfen: Zittern beim Auslaufen, „Display FPS“ (bisher etwa 42/21), schnelles
 kinetisches Scrollen (keine leeren Cover). Zurücknehmen: Makro in `ipod6g.h` auskommentieren.
+
+Installiert als `bd7ee256a7` (Branch `cf-smooth`, 2026-12-14). Vorher `.rockbox` gesichert
+(`device-logs-2026-12-14/before-bd7ee256a7/`, 852 Dateien per SHA-1 geprüft; darauf lief
+`db722e8279`). Alle 750 Dateien der Zip per SHA-1 geprüft; `config.cfg`, Datenbank, Cover
+und `health.log` unverändert. 768 `._*`-Dateien entfernt, ausgeworfen.
