@@ -286,6 +286,13 @@ int decode_subframe_fixed(FLACContext *s, int32_t* decoded, int pred_order, int 
    two by defining FLAC_NO_LPC32_ASM. */
 #if defined(CPU_ARM_CLASSIC) && !defined(FLAC_NO_LPC32_ASM)
 #define FLAC_LPC32_ASM
+/* ARMv5E has the packed 16-bit multiplies, which make the narrow kernel
+   three times cheaper per tap for the subframes it accepts; it hands every
+   other one to the 64-bit kernel itself.  FLAC_NO_LPC32_NARROW_ASM turns it
+   off again for an A/B. */
+#if (ARM_ARCH >= 5) && !defined(FLAC_NO_LPC32_NARROW_ASM)
+#define FLAC_LPC32_NARROW_ASM
+#endif
 #endif
 
 static void flac_lpc_32_c(int32_t *decoded, int coeffs[],
