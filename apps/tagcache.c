@@ -8373,6 +8373,15 @@ static void queue_command(int cmd, long idx_id, int tag, long data)
 
         /* Queue is full, try again later... */
         mutex_unlock(&command_queue_mutex);
+        /* ...unless a failed swap waits for its retry: nothing drains the
+           queue while the master can't be opened, and a caller that didn't
+           check tc_stat.ready would wait here until the next commit or
+           boot. The change is lost, as when the database is off. */
+        if (swap_pending)
+        {
+            logf("tagcache: command %d dropped, a swap waits", cmd);
+            return;
+        }
         sleep(1);
     }
 }
