@@ -1427,6 +1427,8 @@ void list_draw(struct screen *display, struct gui_synclist *list)
         line_draw_initial(display, vp.width / 2, vp.height / 2, initial,
                           font_find(INITIAL_FONT), vp.font);
         list->initial_shown = true;
+        /* the copy ends with this block: not left as the display's */
+        display->set_viewport(parent);
     }
     if (list->nb_items == 0 && list == empty_list && screen == SCREEN_MAIN)
     {
@@ -1444,6 +1446,7 @@ void list_draw(struct screen *display, struct gui_synclist *list)
         display->putsxy(MAX((vp.width - w) / 2, 0), MAX((vp.height - h) / 2, 0),
                         text);
         display->set_drawmode(DRMODE_SOLID);
+        display->set_viewport(parent);
     }
     display->set_viewport(last_vp);
 }
