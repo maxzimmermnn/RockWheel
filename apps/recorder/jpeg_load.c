@@ -2118,9 +2118,13 @@ static struct img_part *store_row_jpeg(void *jpeg_args)
 #endif
                 int k = 1; /* coefficient index */
                 int s, r; /* huffman values */
+                /* progressive: no AC table, which may be any of 0..15; and
+                   none for the kept coefficients, where a scan header that
+                   failed its check may have left the DC table out of range
+                   (the DC-only stream decodes with the first scan's) */
                 struct derived_tbl* dctbl =
+                    p_jpeg->progressive == PROG_COEFS ? NULL :
                     &p_jpeg->dc_derived_tbls[p_jpeg->scanheader[ci].DC_select];
-                /* progressive: none, its AC table may be any of 0..15 */
                 struct derived_tbl* actbl = p_jpeg->progressive ? NULL :
                     &p_jpeg->ac_derived_tbls[p_jpeg->scanheader[ci].AC_select];
                 const int16_t *qt = p_jpeg->quanttable[

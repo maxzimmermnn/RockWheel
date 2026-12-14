@@ -28,6 +28,11 @@
      first progressive scan, which switched the decoder to the DC planes it
      never filled (review/static-dynamic.md SD-01); sof_bad_prec.jpg the
      same with a SOF that fails (12-bit samples) after it set the mode.
+   - prog_bad_dc_select.jpg: a progressive scan header naming DC table 14,
+     refused, after which the rows of the scans before were stored with the
+     DC table pointer formed from it (found by fuzzing; never read).
+   - prog_stream_dc.jpg: a damaged progressive picture decoded from its DC
+     scan as it streams in, which needs the DC table (found by fuzzing).
    - valid baseline and progressive pictures (4:2:0, 4:4:4, greyscale, made
      with libjpeg): the rows the resizer is given, by their count and hash,
      as the decoder gave them before these fixes.
@@ -165,6 +170,11 @@ int main(int argc, char **argv)
             CHECK_EQ(decode(second_sof[i], c), -16);
             CHECK_EQ(rows, 0);
         }
+        /* a refused scan header's DC table: decoded or refused, no UB */
+        check_case = "prog_bad_dc_select.jpg";
+        decode("prog_bad_dc_select.jpg", c);
+        check_case = "prog_stream_dc.jpg";
+        decode("prog_stream_dc.jpg", c);
     }
     check_case = NULL;
     return check_done("jpeg");
