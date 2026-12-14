@@ -369,6 +369,11 @@
    (storage_ata-6g.c): a read after a pause waited for a full power-up */
 #define HAVE_RW_ATA_FLASH_KEEPS_POWER
 
+/* USB START STOP UNIT (eject) fails when the drive's cache flush gets no
+   answer (storage_ata-6g.c: a timeout, not a drive refusing the command),
+   so the host isn't told the iPod is safe to unplug (usb_storage.c) */
+#define HAVE_RW_USB_EJECT_CHECKS_FLUSH
+
 /* at Updating Library, a song of the album the last picture summed was of,
    with a picture of the same size and quick key, takes its sums unread
    (apps/plugins/pictureflow): each song's picture was read whole */

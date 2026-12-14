@@ -33,6 +33,9 @@
 #include "panic.h"
 #include "fs_defines.h"
 #include "logf.h"
+#ifndef BOOTLOADER
+#include "health_log.h"
+#endif
 #ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
 #include "backlight.h"
 #endif
@@ -586,9 +589,25 @@ static bool ata_keeps_power(void)
 }
 #endif
 
+/* A flush before a sleep that got no answer in time (timed out, never
+   ready) is tried again ATA_FLUSH_RETRY_TICKS later, the drive powered,
+   ATA_FLUSH_TRIES times in all; then the drive goes to sleep and off as
+   it did before the flush was looked at, its cache as written as it will
+   get. The retry has its own tick: the last activity, which idle sleep
+   and idle power-off go by (storage_last_disk_activity()), is left
+   alone. */
+#define ATA_FLUSH_TRIES       3
+#define ATA_FLUSH_RETRY_TICKS HZ
+static int ata_flush_fails;       /* such flushes since the last success */
+static bool ata_flush_retrying;   /* the drive kept on for the next try */
+static long ata_flush_retry_tick; /* not tried again before this */
+
 static void ata_set_active(void)
 {
     ata_last_activity_value = current_tick;
+    /* a new idle period: its sleep gets all its tries */
+    ata_flush_fails = 0;
+    ata_flush_retrying = false;
 #ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
     ata_kept = false;
 #endif
@@ -1088,10 +1107,15 @@ void ata_spindown(int seconds)
 
 /* Allow more than the usual 1s for the drive to finish writing back its
  * cache. A flush that still times out is reported, and ata_sleepnow()
- * then keeps the drive powered and retries later. */
+ * then keeps the drive powered and retries a few times. */
 #define ATA_FLUSH_TIMEOUT 3000000
 
-/* 0, or the flush's failure: the drive not ready, timed out or refusing */
+/* 0, or the flush's failure: no answer in time, the drive not ready or
+   timed out. A drive that answers FLUSH CACHE with ERR or DF, as a bridge
+   that claims the command but doesn't take it may, gives 0 after a note in
+   health.log: drivers/ata.c on the Video sleeps such a drive all the same,
+   and before the result was looked at here it was put to sleep and off
+   too. Keeping it on for that would keep it on for good. */
 static int ata_flush_cache(void)
 {
     uint8_t cmd;
@@ -1123,17 +1147,46 @@ static int ata_flush_cache(void)
         ata_write_cbr(&ATA_PIO_DVR, 0);
         ata_write_cbr(&ATA_PIO_CSD, cmd);
         PASS_RC(ata_wait_for_rdy(ATA_FLUSH_TIMEOUT), 3, 4);
-        /* the drive that couldn't write its cache out says so, as
-           drivers/ata.c has it on the Video */
-        if (ata_read_cbr(&ATA_PIO_DAD) & (BIT(0) | BIT(5))) /* ERR, DF */
-            RET_ERR(5);
+        uint8_t status = ata_read_cbr(&ATA_PIO_DAD);
+        if (status & (BIT(0) | BIT(5))) { /* ERR, DF: refused */
+            logf("ata FLUSH refused %02x", status);
+#ifndef BOOTLOADER
+            static bool noted;
+            if (!noted) {
+                noted = true;
+                health_note("ata: FLUSH CACHE refused, status %02x error "
+                            "%02x; the drive is put to sleep all the same",
+                            status, ata_read_cbr(&ATA_PIO_FED) & 0xff);
+            }
+#endif
+        }
     }
 
     return 0;
 }
 
-/* 0, or the flush's failure, as SYNCHRONIZE CACHE and an eject over USB
-   tell the host */
+/* The flush before a sleep got no answer: true to keep the drive as it is
+   and try again in a while, false once it's been tried often enough */
+static bool ata_flush_try_again(void)
+{
+    if (++ata_flush_fails < ATA_FLUSH_TRIES) {
+        logf("ata FLUSH failed, tried again later");
+        ata_flush_retrying = true;
+        ata_flush_retry_tick = current_tick + ATA_FLUSH_RETRY_TICKS;
+        return true;
+    }
+    logf("ata FLUSH failed %d times, given up", ata_flush_fails);
+#ifndef BOOTLOADER
+    health_note("ata: FLUSH CACHE got no answer %d times, given up",
+                ata_flush_fails);
+#endif
+    ata_flush_fails = 0;
+    ata_flush_retrying = false;
+    return false;
+}
+
+/* 0, or the flush's failure (no answer in time), as SYNCHRONIZE CACHE
+   and, on ipod6g, an eject over USB tell the host */
 int ata_flush(void)
 {
     int rc = 0;
@@ -1157,15 +1210,18 @@ void ata_sleepnow(void)
     }
 
     /* Cutting power while the drive still holds unwritten data in its
-     * cache corrupts the filesystem. If the flush fails or times out,
-     * keep the drive powered and try again after another idle period.
-     * At shutdown, shutdown_hw() then waits for the drive until the
-     * power thread's 20 s timeout forces the power off. */
+     * cache corrupts the filesystem. If the flush gets no answer in time,
+     * keep the drive powered and try again a little later, a few times
+     * (ata_flush_try_again()). A shutdown waits for that in shutdown_hw(),
+     * within the power thread's 20 s timeout. */
     if (ata_flush_cache()) {
-        logf("ata FLUSH failed, not powering down");
-        ata_set_active();
-        mutex_unlock(&ata_mutex);
-        return;
+        if (ata_flush_try_again()) {
+            mutex_unlock(&ata_mutex);
+            return;
+        }
+    } else {
+        ata_flush_fails = 0;
+        ata_flush_retrying = false;
     }
 
     if (ceata || ata_disk_can_sleep()) {
@@ -1353,6 +1409,9 @@ int ata_event(long id, intptr_t data)
     {
         if (!ata_powered ||
             TIME_BEFORE(current_tick, ata_last_activity_value + ata_sleep_timeout)
+            /* a flush that got no answer, tried again in a while */
+            || (ata_flush_retrying
+                && TIME_BEFORE(current_tick, ata_flush_retry_tick))
 #ifdef HAVE_RW_ATA_FLASH_KEEPS_POWER
             /* kept idle: no sleep asked for again until the screen is dark */
             || (ata_kept && ata_keeps_power())
@@ -1370,13 +1429,15 @@ int ata_event(long id, intptr_t data)
         if (ata_keeps_power())
         {
             mutex_lock(&ata_mutex);
-            /* kept only with its cache written; a flush that failed is
-               tried again after another idle period, not with the next
-               tick's SLEEPNOW every HZ/2 holding the lock */
-            if (ata_flush_cache() == 0)
+            /* kept with its cache written; a flush that got no answer is
+               tried again in a while, as in ata_sleepnow(), and after
+               the last try it's kept as it is, until the screen is dark
+               and ata_sleepnow() tries again */
+            if (ata_flush_cache() == 0 || !ata_flush_try_again()) {
+                ata_flush_fails = 0;
+                ata_flush_retrying = false;
                 ata_kept = true;
-            else
-                ata_set_active();
+            }
             mutex_unlock(&ata_mutex);
         }
         else
