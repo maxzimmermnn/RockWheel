@@ -300,7 +300,9 @@ void night_mode_boot(void)
 
     /* one saved in dB of its own is the step of the volume bar nearest it */
     s->night_volume = volume_step_nearest(s->night_volume);
-    if (s->night_volume == 0)
+    /* the top, Off, isn't in its list: 0 dB on the Video's and Photo's
+       scales, but +12 on the Classic's, where 0 dB is the 60% default */
+    if (s->night_volume == volume_steps[0])
         s->night_volume = volume_steps[1];
 
 #if CONFIG_RTC
