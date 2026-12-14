@@ -350,6 +350,10 @@
    much room again for each cover (apps/plugins/pictureflow) */
 #define HAVE_RW_PF_SIDE_MIP
 
+/* Cover Flow's covers with their left and right edges smoothed too, mixed
+   into the cover behind or the background (apps/plugins/pictureflow) */
+#define HAVE_RW_PF_SIDE_EDGE_AA
+
 /* start with a logo on black, the way the stock firmware starts, instead of
    the Rockbox logo and version; where the Video has it, on the same screen */
 #define STOCK_BOOT_LOGO

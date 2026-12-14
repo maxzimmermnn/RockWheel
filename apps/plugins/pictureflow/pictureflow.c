@@ -320,6 +320,16 @@ typedef fb_data pix_t;
 #define MIP_ARG(m)
 #endif
 
+/* A cover's left and right edges smoothed, as its top and bottom are
+   (HAVE_RW_PF_EDGE_AA): they went across the screen a column at a time, and
+   as the covers slowed down they stood still and jumped by turns. The column
+   an edge is in shows the cover as much as the cover covers of it, mixed with
+   what is behind it, another cover mostly (render_strips()). */
+#if defined(HAVE_RW_PF_SIDE_EDGE_AA) && LCD_DEPTH == 16 \
+    && LCD_PIXELFORMAT == RGB565 && !defined(USEGSLIB)
+#define PF_SIDE_EDGE_AA
+#endif
+
 #define MAX_SLIDES_COUNT 10
 
 #define THREAD_STACK_SIZE (DEFAULT_STACK_SIZE * 8)
@@ -4432,6 +4442,13 @@ struct slide_cols {
     int xi, xend;       /* its columns */
     int offs;           /* its rows below the horizon, as the covers' DISPLAY_OFFS */
     bool reflect;       /* with its reflection under it */
+#ifdef PF_SIDE_EDGE_AA
+    /* its column left of xi and its last one, xend - 1, mixed in after the
+       others with this much of 256 of them (edge_shares()); false where none,
+       or where a cover in front is in the column (edges_in_front()) */
+    bool aa_l, aa_r;
+    short share_l, share_r;
+#endif
     uint8_t reftab[REFLECT_HEIGHT];
 };
 
@@ -4559,6 +4576,9 @@ static void add_picture(const struct slide_data *slide, const struct dim *bmp,
     PFreal xs = s->slide_left;
     PFreal xp = fdiv(CAM_DIST * (slide->cx + fmul(xs, cosr)),
         (CAM_DIST_R + zo + fmul(xs,sinr)));
+#ifdef PF_SIDE_EDGE_AA
+    const PFreal xp_left = xp;
+#endif
 
     /* Since we're finding the screen position of the left edge of the slide,
      * we round up.
@@ -4599,6 +4619,33 @@ static void add_picture(const struct slide_data *slide, const struct dim *bmp,
         }
     }
     s->xend = x;
+#ifdef PF_SIDE_EDGE_AA
+    /* A column is covered by the cover from where its left side is at
+       DISPLAY_LEFT_R + x * PFREAL_ONE to a column to the right, which with
+       the columns taken there (xs at its left side) leaves a cover still in
+       the middle as it was. The edges: where the cover's first column and the
+       end of its last one are on the screen. */
+    s->aa_l = s->aa_r = false;
+    if (s->xend - xi >= 2)
+    {
+        if (xi > 0)
+        {
+            const PFreal left = DISPLAY_LEFT_R + xi * PFREAL_ONE - xp_left;
+            s->share_l = fbound(0, left, PFREAL_ONE) >> (PFREAL_SHIFT - 8);
+            s->aa_l = s->share_l > 0 && s->share_l < 256;
+        }
+        if (s->xend < LCD_WIDTH)
+        {
+            const PFreal xs_r = s->slide_left + s->sw * PFREAL_ONE;
+            const PFreal xp_r = fdiv(CAM_DIST * (slide->cx + fmul(xs_r, cosr)),
+                                     CAM_DIST_R + zo + fmul(xs_r, sinr));
+            const PFreal right = xp_r - (DISPLAY_LEFT_R
+                                         + (s->xend - 1) * PFREAL_ONE);
+            s->share_r = fbound(0, right, PFREAL_ONE) >> (PFREAL_SHIFT - 8);
+            s->aa_r = s->share_r < 256;
+        }
+    }
+#endif
     slide_cols_count++;
 }
 
@@ -4781,7 +4828,12 @@ static void render_slide_columns(const struct slide_cols *s, struct strip *st,
                                  int x0, int x1)
 {
     int x = MAX(s->xi, x0);
+#ifdef PF_SIDE_EDGE_AA
+    /* its last column mixed in after the others (render_strips()) */
+    x1 = MIN(s->xend - s->aa_r, x1);
+#else
     x1 = MIN(s->xend, x1);
+#endif
     if (x >= x1)
         return;
 
@@ -5077,6 +5129,97 @@ static void show_next_slide(void)
 }
 
 
+#ifdef PF_SIDE_EDGE_AA
+/* the place on the cover column x of the screen takes, as the drawing finds */
+static PFreal column_xs(const struct slide_cols *s, int x)
+{
+    if (s->flat)
+        return s->xs + (x - s->xi) * PFREAL_ONE;
+    if (x == s->xi)
+        return s->xs;
+    return fdiv(s->xsnum + (x - s->xi) * s->xsnumi,
+                s->xsden + (x - s->xi) * s->xsdeni);
+}
+
+/* An edge's column, left after the slides behind it would be in front of
+   it: one of a cover in front. That is drawn there as before, its last column
+   whole and nothing left of its first. Once a frame, the slides readied. */
+static void edges_in_front(void)
+{
+    for (int i = 0; i < slide_cols_count; i++)
+    {
+        struct slide_cols *s = &slide_cols[i];
+        for (int j = i + 1; j < slide_cols_count && (s->aa_l || s->aa_r); j++)
+        {
+            const struct slide_cols *f = &slide_cols[j];
+            if (s->aa_l && f->xi <= s->xi - 1 && s->xi - 1 < f->xend)
+                s->aa_l = false;
+            if (s->aa_r && f->xi <= s->xend - 1 && s->xend - 1 < f->xend)
+                s->aa_r = false;
+        }
+    }
+}
+
+/* a of RGB565 with share of 256 of it, over b */
+static inline pix_t mix_color(pix_t a, pix_t b, unsigned share)
+{
+    const unsigned f = (share + 4) >> 3; /* of 32 */
+    uint32_t wa = (a | ((uint32_t)a << 16)) & 0x07e0f81f;
+    uint32_t wb = (b | ((uint32_t)b << 16)) & 0x07e0f81f;
+    uint32_t r = ((wa * f + wb * (32 - f)) >> 5) & 0x07e0f81f;
+    return (pix_t)(r | (r >> 16));
+}
+
+/* a column of the slide drawn by itself, to be mixed in */
+static pix_t edge_column[LCD_HEIGHT * STRIP_STEP];
+
+/* The slide's column x over what is drawn there, share of 256 of it: all of
+   it as it would be drawn, its reflection too */
+static void mix_edge(const struct slide_cols *s, struct strip *st, int x0,
+                     int x, PFreal xs, unsigned share, bool mip)
+{
+    short up = 0, down = 0;
+    render_column(s, xs, edge_column, &up, &down MIP_ARG(mip));
+    pix_t *dst = STRIP_COLUMN(st, x0, x);
+    for (int y = LCD_HEIGHT/2 - up; y < LCD_HEIGHT/2 + down; y++)
+        dst[y * STRIP_STEP] = mix_color(edge_column[y * STRIP_STEP],
+                                        dst[y * STRIP_STEP], share);
+}
+
+/* The edges of the strip's slides, from the back to the front */
+static void mix_edges(struct strip *st, int x0, int x1)
+{
+    for (int i = 0; i < slide_cols_count; i++)
+    {
+        const struct slide_cols *s = &slide_cols[i];
+        if (s->aa_l && s->xi - 1 >= x0 && s->xi - 1 < x1)
+        {
+            /* its first column, as its second is taken */
+            const PFreal xs = s->xs;
+            (void)xs;
+            const bool mip =
+#ifdef PF_SIDE_MIP
+                s->mip && column_xs(s, s->xi + 1) - xs > PF_MIP_FROM;
+#else
+                false;
+#endif
+            mix_edge(s, st, x0, s->xi - 1, s->slide_left, s->share_l, mip);
+        }
+        const int xr = s->xend - 1;
+        if (s->aa_r && xr >= x0 && xr < x1)
+        {
+            const PFreal xs = column_xs(s, xr);
+            const bool mip =
+#ifdef PF_SIDE_MIP
+                s->mip && column_xs(s, xr + 1) - xs > PF_MIP_FROM;
+#else
+                false;
+#endif
+            mix_edge(s, st, x0, xr, xs, s->share_r, mip);
+        }
+    }
+}
+#endif /* PF_SIDE_EDGE_AA */
 
 /**
   The columns from "from" to before "to", a strip at a time, of the slides
@@ -5102,6 +5245,9 @@ static void render_strips(struct strip *st, int from, int to)
             for (; bottom < end; bottom += STRIP_STEP)
                 *bottom = back;
         }
+#ifdef PF_SIDE_EDGE_AA
+        mix_edges(st, x0, x1);
+#endif
 #if LCD_STRIDEFORMAT != VERTICAL_STRIDE
         strip_to_buffer(st, x0, x1 - x0);
 #endif
@@ -5260,6 +5406,9 @@ static void render_all_slides(void)
        starts to, as on a stock iPod: added last, it's drawn in front */
     if (incoming_alpha > 0)
         add_slide(step > 0 ? &right_slides[0] : &left_slides[0], incoming_alpha);
+#ifdef PF_SIDE_EDGE_AA
+    edges_in_front();
+#endif
 
 #ifdef PF_COP_FROM
     if (cop_draws) {
