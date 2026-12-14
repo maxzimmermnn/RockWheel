@@ -171,61 +171,27 @@ static bool file_read_int32(struct ogg_file* file, int32_t* value)
 }
 
 
-/* Read a string from the file. Read up to buffer_size bytes, or, if eos
- * != -1, until the eos character is found (eos is not stored in buf,
- * unless it is nil). Writes up to buffer_size chars to buf, always
- * terminating with a nil. Returns number of chars read or < 0 if a read
- * error occurred.
- *
- * Unfortunately this is a slightly modified copy of read_string() in
- * metadata_common.c...
+/* Read size (> 0) bytes, or fewer if the data of the current Ogg page ends
+ * before, so that the bytes read lie together in the file (a FLAC block is
+ * one page). Returns the number of bytes read, or < 0 on a read error or
+ * at the end of the packet, where a read of one byte at a time fails too.
  */
-static long file_read_string(struct ogg_file* file, char* buffer,
-    long buffer_size, int eos, long size)
+static long file_read_chunk(struct ogg_file* file, char* buffer, long size)
 {
-    long read_bytes = 0;
-    
-    while (size > 0)
+    if (file->packet_remaining <= 0
+        && (file->packet_ended || !file_read_page_header(file)))
     {
-        char c;
-
-        if (ogg_file_read(file, &c, 1) != 1)
-        {
-            read_bytes = -1;
-            break;
-        }
-        
-        read_bytes++;
-        size--;
-        
-        if ((eos != -1) && (eos == (unsigned char) c))
-        {
-            break;
-        }
-        
-        if (buffer_size > 1)
-        {
-            *buffer++ = c;
-            buffer_size--;
-        }
-        else if (eos == -1)
-        {
-            /* No point in reading any more, skip remaining data */
-            if (ogg_file_read(file, NULL, size) < 0)
-            {
-                read_bytes = -1;
-            }
-            else
-            {
-                read_bytes += size;
-            }
-            
-            break;
-        }
+        return -1;
     }
-    
-    *buffer = 0;
-    return read_bytes;
+
+    size = MIN(size, file->packet_remaining);
+
+    if (size <= 0 || ogg_file_read(file, buffer, size) != size)
+    {
+        return -1;
+    }
+
+    return size;
 }
 
 
@@ -392,7 +358,14 @@ long read_vorbis_tags(int fd, struct mp3entry *id3,
     for (i = 0; i < comment_count && file.packet_remaining > 0; i++)
     {
         char name[TAG_NAME_LENGTH];
-        int32_t read_len;
+        /* id3->path is the scratch buffer: the chunks are read into it,
+         * and it ends up holding the value */
+        char *value = id3->path;
+        long name_len = 0;
+        long chunk = 0;     /* bytes in the last chunk read */
+        long after_eq = 0;  /* of them, the bytes after the '=' */
+        int32_t read_len = 0;
+        int32_t value_read;
 
         if (!file_read_int32(&file, &len))
         {
@@ -400,23 +373,78 @@ long read_vorbis_tags(int fd, struct mp3entry *id3,
         }
         
         comment_size += 4 + len;
-        read_len = file_read_string(&file, name, sizeof(name), '=', len);
-        
-        if (read_len < 0)
+
+        /* The name, up to the '=', of which TAG_NAME_LENGTH - 1 chars are
+         * kept. It is read in chunks of at most sizeof(id3->path) bytes
+         * rather than a byte at a time. As '=' is at or after a chunk's
+         * start, a chunk never reaches past the first sizeof(id3->path)
+         * bytes of the value, which are read below in any case: the file
+         * position after each comment is the same as with single bytes */
+        while (read_len < len)
         {
-            return 0;
+            chunk = file_read_chunk(&file, value,
+                                    MIN(len - read_len,
+                                        (int32_t) sizeof(id3->path)));
+
+            if (chunk < 0)
+            {
+                return 0;
+            }
+
+            char *eq = memchr(value, '=', chunk);
+            long n = eq ? eq - value : chunk;
+            long keep = MIN(n, (long) sizeof(name) - 1 - name_len);
+
+            memcpy(name + name_len, value, keep);
+            name_len += keep;
+
+            if (eq)
+            {
+                read_len += n + 1;
+                after_eq = chunk - n - 1;
+                break;
+            }
+
+            read_len += chunk;
         }
 
+        name[name_len] = 0;
         len -= read_len;
 #ifdef HAVE_ALBUMART
-        int before_block_pos = lseek(fd, 0, SEEK_CUR);
-#endif
-        read_len = file_read_string(&file, id3->path, sizeof(id3->path), -1, len);
+        int before_block_pos = 0;
 
-        if (read_len < 0)
+        /* where the value starts: right after the '=' */
+        if (!id3->has_embedded_albumart
+            && !strcasecmp(name, "METADATA_BLOCK_PICTURE"))
+        {
+            before_block_pos = lseek(fd, 0, SEEK_CUR) - after_eq;
+        }
+#endif
+        /* The value: the first sizeof(id3->path) bytes are read, part of
+         * them with the name already, all but the last kept, and the rest
+         * is skipped */
+        value_read = MIN(MAX(len, 0), (int32_t) sizeof(id3->path));
+        memmove(value, value + chunk - after_eq, after_eq);
+
+        if (value_read > after_eq
+            && ogg_file_read(&file, value + after_eq, value_read - after_eq)
+               != value_read - after_eq)
         {
             return 0;
         }
+
+        value[MIN(value_read, (int32_t) sizeof(id3->path) - 1)] = 0;
+
+        /* As before, the skip is made whenever the value is as large as
+         * id3->path or larger, even for 0 bytes: so a value of exactly
+         * sizeof(id3->path) bytes that ends a FLAC block still fails */
+        if (len >= (int32_t) sizeof(id3->path)
+            && ogg_file_read(&file, NULL, len - value_read) < 0)
+        {
+            return 0;
+        }
+
+        read_len = MAX(len, 0);
 
         logf("Vorbis comment %d: %s=%s", i, name, id3->path);
 #ifdef HAVE_ALBUMART
