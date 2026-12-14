@@ -435,11 +435,14 @@ long read_vorbis_tags(int fd, struct mp3entry *id3,
 
         value[MIN(value_read, (int32_t) sizeof(id3->path) - 1)] = 0;
 
-        /* As before, the skip is made whenever the value is as large as
-         * id3->path or larger, even for 0 bytes: so a value of exactly
-         * sizeof(id3->path) bytes that ends a FLAC block still fails */
+        /* Skip the rest of a value as large as id3->path or larger. The
+         * skip is made even for 0 bytes, as it reads the next Ogg page
+         * header at the end of a page. A 0-byte skip at the end of the
+         * packet (a value of exactly sizeof(id3->path) bytes ending a FLAC
+         * block) finds no more data, which is not an error. */
         if (len >= (int32_t) sizeof(id3->path)
-            && ogg_file_read(&file, NULL, len - value_read) < 0)
+            && ogg_file_read(&file, NULL, len - value_read) < 0
+            && (len > value_read || !file.packet_ended))
         {
             return 0;
         }
