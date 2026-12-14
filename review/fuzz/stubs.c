@@ -34,6 +34,7 @@ void debugf(const char *fmt, ...)
     va_end(ap);
 }
 void yield(void) { }
+__attribute__((weak)) volatile long current_tick; /* the cover decode times (resize.c) */
 void panicf(const char *fmt, ...)
 {
     va_list ap;

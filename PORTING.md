@@ -10,6 +10,7 @@
 | 3 | Port | fertig, Write-Behind (Schritt 11) inklusive |
 | 4 | Tests im Simulator, Review | fertig (Review-Fixes eingearbeitet, fstest 4096 bestanden) |
 | 5 | Gerät | läuft; alle Tests am Gerät bestanden (2026-12-04); Performance-Durchgang installiert 2026-12-09 |
+| Review | Multi-Agent-Review, Fixes Gruppe 1-3 | fertig auf Branch `review-fixes` (2026-12-14), noch nicht am Gerät; siehe „Review und Review-Fixes“ |
 
 Die Recon-Befunde stammen aus dem Lesen des Codes; was seitdem gebaut oder getestet wurde,
 steht unter "Testergebnisse".
@@ -527,7 +528,8 @@ Nichts auf das Gerät geschrieben, nichts gepusht.
   Cover, bis sich die Datei ändert, weil `itunesdb_song_known()` nur die Dateizeit
   vergleicht. Ein Einbau bräuchte einen einmaligen Neu-Lesevorgang aller Songs mit Bild.
 - FAT-Bounce-Buffer (Mainline `f6e8606c6f`): Er wäre konfliktfrei, trifft aber RockWheels
-  stark umgebautes `fat.c`.
+  stark umgebautes `fat.c`. Nachtrag 2026-12-14: Der Mutex-Teil ist auf `review-fixes`
+  übernommen (F-02), der Rest weiterhin nicht.
 - „Album-Art-Handles höchstens halber Puffer“ (Mainline `1ed9b7d145`, gehört zur
   größeren `JPEG_DECODE_OVERHEAD`, jetzt bis 480 KB): Er kollidiert mit RockWheels
   `ipod_art`-Zweig in `bufopen()`. Der Zweig mit dem Zuschlag wird nie benutzt, weil
@@ -639,3 +641,104 @@ Durchgang ist `ipod6g`-only oder verhaltensneutral.
 148383, wheel 3,1 Mio., codecs 61, iap, iap2, hang, orders, file_write, skin_ratio, noise,
 panic_record, usblog, usbfallback alle grün. Rot nur die vier bekannten Ziele (siehe
 „Bekannte Probleme“).
+
+## Review und Review-Fixes (2026-12-14, Branch `review-fixes`)
+
+Multi-Agent-Review des `ipod6g`-Builds: Bericht, Befunde und Verifikationen in `review/`
+(`review/REPORT.md`, `review/findings.md`, `review/verify/`). Umgesetzt sind die Gruppen 1
+bis 3 aus `REPORT.md` ohne PERF-07 und PERF-08, je ein Commit pro Fix auf `review-fixes`
+(von `ipod6g` abgezweigt). Upstream-Commits mit `cherry-pick -x`, von Hand angepasste mit
+Vermerk im Commit.
+
+### Umgesetzt
+
+| Befund | Commit(s) | Was | `ipodvideo` |
+|---|---|---|---|
+| F-08 | `68116be4ce` | Dircache `alloc_name()` bleibt in den Namen (Mainline `cb8d42cf9c`) | gleicher Fix |
+| F-02 | `8ff5eb53b8` | FAT-Bounce-Buffer unter Mutex je Transfer (Mutex-Teil von `f6e8606c6f`) | nicht kompiliert |
+| F-01 | `bdd0f3c9b1`, `f7bd58d7d1` | Kein Abschalten der Karte vor fertigem Cache-Flush (Handport `94313491ab`). Verweigert die Karte FLUSH (ERR/DF), gilt das wie beim Video als erledigt (Notiz in `health.log`); nur eine ausbleibende Antwort ist ein Fehler: bis zu 3 Versuche im Abstand von 1 s, ohne die Leerlaufzeit zu verlängern, dann Standby wie bisher; SYNCHRONIZE CACHE und Auswerfen (`HAVE_RW_USB_EJECT_CHECKS_FLUSH`) melden dann FAIL | `usb_storage.o` unverändert |
+| F-07 | `b0e70af465`, `c6d1538c2a`, `359369e42b` | USB Bulk-Only-Reset auf DesignWare (`81703b36b2`, Treiberteil von `3cdb800efe`, `USB_HAS_RESET_ENDPOINT`) | `usb_storage.o` unverändert |
+| F-04, F-05 | `d75a5f1940`, `c56d573b75` | Akku wird bei hellem Display gemessen; Abschalten bei leerem Akku beendet Keep-Power | nicht kompiliert |
+| F-06, F-24 | `061bbedcdc`, `f2ff813687` | Night-Mode-Bereiche bis +12 dB (CS42L55); „Aus“ ist der oberste Tabellenwert | Objekt bzw. Verhalten gleich |
+| F-14 | `80fce8f822` | Cover-Flow-„decode light“ (EQ aus) nur noch auf PP-iPods (`HAVE_RW_DECODE_LIGHT_FOR_UI`) | unverändert |
+| F-10 | `430eb9294b`, `cfec08af76` | FLAC-Seek ans Ende ohne Rücksprung (`3b1f381c75` plus Back-off) | gleicher Fix |
+| F-09, F-15, F-16, F-17 | `7016a28d52`, `51d5b914a6`, `95ae1547d8`, `37caef5adf` | Upstream-Picks `e9d0a21605`, `0137ea5889`, `cc41dd21c1`, `437737913f` | F-09, F-16 gleicher Fix |
+| F-11 | `c9b483aa92` | LCD-Abschaltung prüft den Zustand unter Mutex (`bae8e18e1a`) | nicht kompiliert |
+| PERF-03 | `150189b743` | LCD-DMA-Warten schläft auf einer Semaphore (Callback), Polling als Rückfall | nicht kompiliert |
+| PERF-01 | `ed20e67278` | Vorbis-Kommentare blockweise statt byteweise gelesen: 1309 → 95 `read()` pro FLAC | gleicher Code |
+| (neu) | `a3504d9e90` | Letzter Vorbis-Wert mit genau 260 Bytes bricht das Lesen nicht mehr ab | gleicher Fix |
+| F-12 | `36fd016486`, `606702473d`, `23b49156c3` | id3 beim Laden gepinnt, nach `id3_mutex` gesucht (Handmerge `effd6cedf6`, `ec31d1cf1a`), Skip-Ziel nach dem Playlist-Peek | gleicher Fix |
+| PERF-05 | `a3a8b4f813` | ARMv5E-LPC-Kern (`FLAC_LPC32_NARROW_ASM`) | unverändert (ARMv4) |
+| PERF-06 | `9d15d46858` | FLAC-Rice/Decorrelator/`decode_subframe_fixed` und DSP-Filter/Dither ins IRAM (S5L87xx) | unverändert |
+| F-26, F-28 | `0c314c5028`, `3ad473a167` | Absturzschutz beim Cover-Dekodieren: Bild nach 2 Abstürzen für alle Songs aufgegeben (Prüfsummen, sofort gespeichert); Playlist-Cover mit Marker `playlist_index/covers.mak` | F-26 gleicher Fix |
+| F-03 | `d39ec39bf3`, `1476007151`, `b45e18a3e3` | Datenbank-Commit: erst löschen, dann umbenennen; Journal mit Commit-ID und Größen; nach einem Abbruch mit verlorener Datei Datenbank verwerfen und neu bauen. Ein einzelner Lese-/Schreibfehler beim Tausch verwirft nichts: vor dem ersten Schritt bleibt die alte Datenbank, sonst bleibt das Journal und der nächste Commit oder Start beendet den Tausch; bis dahin ist die Datenbank aus (`swap_pending`) | gleicher Fix |
+| F-25, F-27 | `b8f49fad5d`, `0c22e6bf5d`, `5d21d75be7` | JPEG: AC-Scan nur mit einer Komponente; zweiter SOF nach progressivem Scan abgelehnt; neuer Test `check-jpeg` | gleicher Fix |
+| PERF-04 | `12cf9d4bba`, `b154739de4`, `3969e834da` | Messzeilen in `health.log` (`HAVE_RW_COVER_DECODE_TIMES`), Yield höchstens alle 4 ms (`HAVE_RW_IMAGE_YIELD_GAP`), Decoder und Skalierer mit `-O2` | unverändert |
+| (neu) | `0ee2d07120` | Liste: Viewport-Kopie nicht nach Blockende aktiv lassen (ASan im Simulator) | gleicher Fix |
+| (neu) | `c1e3062986` | JPEG: kein DC-Tabellenzeiger aus einem abgelehnten Scan-Header (Fuzzing) | keine Verhaltensänderung |
+
+Nicht umgesetzt: PERF-07, PERF-08 (Entscheidung des Nutzers), `cd0fa0a571`, `d218fa335e`
+(optional), F-29 (nur ein Hinweis, nicht verifiziert). Bewusst nicht gepickt:
+`11c4f68656`, `1c1bd84975`, `1f9487aa15` (siehe `review/upstream-fixes.md`).
+
+### Tests
+
+- Jeder Commit einzeln gebaut: `ipod6g` und `ipodvideo` ohne Fehler und ohne Warnung.
+- `make -k -C tests check`: rot nur die vier bekannten Ziele; neu `check-jpeg`
+  (52 Prüfungen und zwei Fuzz-Dateien).
+- `tools/fstest`: neue Szenarien `db-swap`, `db-swap-boot`, `db-swap-old` (Abbruch an jedem
+  Schreibvorgang), auf 6g/512 mit 4096-BPB und Standardgeometrie sauber.
+- ASan/UBSan-Simulator auf `review-fixes` mit der Testbibliothek aus defekten Dateien
+  (10057 Dateien): erster Start mit Updating Library, Menüs, Cover Flow, Songs-Liste,
+  Abspielen mit vielen Skips. Gemeldet nur die zwei bekannten harmlosen Stellen
+  (`jpeg_load.c` HUFF_EXTEND-Shift, `tagcache.c` `fix_ramcache`); ein dabei gefundener alter
+  Fehler in `list.c` ist behoben. Zuletzt auf `1476007151` wiederholt, gleiches Ergebnis. Skripte und
+  Aufruf: `review/repro/sim/` (`run.sh <build> <skript> <name>`, die Testbibliothek in
+  `simdisk/Music`, Erzeugung beschrieben in `review/static-dynamic.md`).
+- Fuzzing auf `review-fixes`: Metadaten 12,4 Mio. und Lyrics 19,7 Mio. Läufe ohne Befund;
+  JPEG fand zwei Fälle, beide behoben (`c1e3062986`), danach erneut gefuzzt.
+- Unabhängiger Review über `ipod6g..review-fixes` (`review/phase4-review.md`): zwei mittlere
+  und zwei kleine Probleme in F-01 und F-03 gefunden, mit `f7bd58d7d1`, `1476007151` und
+  `b45e18a3e3` behoben und erneut geprüft. Zu `f7bd58d7d1`: Die Schätzung „14-17 s“ für das
+  Ausschalten bei einer nie antwortenden Karte in der Commit-Message ist zu niedrig; im
+  schlimmsten Fall greift wie bisher das erzwungene Abschalten nach 20 s.
+- `tools/fstest`: zusätzlich `db-swap-undo` und `db-fail`/`db-fail-again` (eingebaute
+  Lösch-/Umbenennungsfehler): alte Datenbank 1, neue 24, verworfen oder gemischt 0.
+- Je Fix eigene Repros der Agents (Host-Harnesses, Simulator mit eingebautem Absturz,
+  ARM-Emulation für PERF-05/06), siehe `review/repro/` und die Commit-Messages.
+
+### Folgen für `ipodvideo`
+
+Verglichen mit dem Build von `ipod6g` (`4eb74aa285`): 1772 Objekte identisch, 17 anders.
+Anders sind nur die gemeinsamen Fixes (F-08 Dircache, F-09 Playlist, F-10 FLAC-Seek,
+F-12 Playback, F-16 Debug-Menü, F-24 Night Mode bei gleichem Verhalten, F-25/F-27 und der
+DC-Tabellen-Fix im JPEG-Decoder, F-26 Cover-Schutz, F-03 Datenbank-Commit, PERF-01 und der
+260-Byte-Fix in `vorbis.c`, der `list.c`-Fix) sowie Version-String und Build-Datum
+(`version.o`, `panic.o`, Quake). `usb_storage.o` ist wieder identisch. Dazu kommen die schon
+früher genannten Punkte: die Dircache-Reserve, der Fingerprint und der Backport der
+FLAC-Rice-Dekodierung.
+
+### Am Gerät zu prüfen (neue Firmware von `review-fixes`)
+
+1. **Zuerst Speicher:** normales Auswerfen nach dem Kopieren, Karte schläft nach
+   Displayende, Ausschalten in wenigen Sekunden. Schlägt eines fehl, zuerst die neue
+   ERR/DF-Prüfung nach FLUSH CACHE (F-01) verdächtigen.
+2. 1-2 GB mit Crate kopieren, `sync`, auswerfen, SHA-1 vergleichen; Ausschalten direkt nach
+   großem Kopieren (Display an und aus).
+3. Cover Flow mit „Display FPS“: Bildrate wie bisher (etwa 42/21). Fällt sie auf etwa 10,
+   kommt der DMA-Callback nicht (PERF-03 zurücknehmen). Dazu Hold/Wake, LCD-Schlaf,
+   Panic-Bild, USB-Bild.
+4. `health.log`: neue „covers: … at … MHz, markers, rows, scaler, other threads … yields“-
+   Zeilen (PERF-04). Mit dem Stand vor `b154739de4` vergleichen, ob 4-ms-Yields und `-O2`
+   die Zeit senken.
+5. `test_codec` Speed-Test mit FLAC (mit/ohne `FLAC_NO_LPC32_NARROW_ASM`) und mit DSP/EQ:
+   bringt PERF-06 nichts, `9d15d46858` zurücknehmen.
+6. Akku: Warnung bei leerem Akku mit dauerhaft hellem Display (F-04); Abschalten bei leerem
+   Akku in etwa 1 s statt 20 s (F-05).
+7. Nach einem Updating Library: keine `database_journal.tcd` und keine `*.new` in
+   `.rockbox`, kein „lost to a cut“ in `health.log` (F-03). Steht dort „ata: FLUSH CACHE
+   refused“, verweigert die iFlash-Karte FLUSH; das Verhalten bleibt normal (F-01).
+8. Night Mode: alte Grenzen über +6 dB bleiben (F-06). Wer schon „night volume: 11“
+   gespeichert hat (F-24), stellt den Wert einmal neu ein.
+9. Playback: schnelle Skips, Spulen, Gapless, Abtastratenwechsel (F-12, F-15); FLAC ans Ende
+   spulen (F-10); eingebettetes FLAC-Cover, Lyrics, Cuesheet (PERF-01).

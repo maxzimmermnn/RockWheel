@@ -1,0 +1,330 @@
+waitidle 3000 120000
+Return
+waitidle 1500 30000
+Return
+waitidle 1500 30000
+Down*4
+Return
+waitidle 2000 30000
+dump
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+Return
+waitidle 1500 30000
+Return
+wait 4000
+Right
+wait 2500
+Right
+wait 2500
+Right
+wait 1500
+Right*5
+wait 3000
+Right 1500
+wait 2000
+dump
+Escape
+waitidle 1500 30000
+Escape
+waitidle 1500 30000
+Down
+quit

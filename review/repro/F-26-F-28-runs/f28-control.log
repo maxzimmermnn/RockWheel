@@ -1,0 +1,5 @@
+  health: 1 playlists: tags of 2 songs outside the library read in 0 ms
+  health: 1 playlists: 2 covers outside the library made in 0 ms (the most 0 ms)
+  health: 1 playlists: Updating Library made 2 covers outside the library in 10 ms
+--- boot1 rc=0 covers.key 52 bytes: 4b434c50050000003c000000020000005d35a4ebe91c90701a2c535f00000000 | marker album=0x0 tries=0 | ae86d7c7d46e585f.tag covers_id=0xeba4355d
+--- boot2 rc=0 covers.key 52 bytes: 4b434c50050000003c000000020000005d35a4ebe91c90701a2c535f00000000 | marker album=0x0 tries=0 | ae86d7c7d46e585f.tag covers_id=0xeba4355d

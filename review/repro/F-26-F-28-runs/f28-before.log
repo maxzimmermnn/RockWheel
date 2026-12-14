@@ -1,0 +1,6 @@
+decode /Playlist-Tracks/01 Playlist Only One.flac CRASH
+--- boot1 rc=139 covers.key 20 bytes: 4b434c50050000003c00000000000000c78cb954 | no marker | ae86d7c7d46e585f.tag covers_id=0x0
+decode /Playlist-Tracks/01 Playlist Only One.flac CRASH
+--- boot2 rc=139 covers.key 20 bytes: 4b434c50050000003c00000000000000c78cb954 | no marker | ae86d7c7d46e585f.tag covers_id=0x0
+decode /Playlist-Tracks/01 Playlist Only One.flac CRASH
+--- boot3 rc=139 covers.key 20 bytes: 4b434c50050000003c00000000000000c78cb954 | no marker | ae86d7c7d46e585f.tag covers_id=0x0

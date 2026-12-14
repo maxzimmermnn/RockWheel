@@ -1,0 +1,8 @@
+waitidle 3000 120000
+Return
+waitidle 2000 30000
+dump
+Return
+waitidle 2000 30000
+dump
+quit

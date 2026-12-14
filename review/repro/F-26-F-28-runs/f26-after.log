@@ -1,0 +1,11 @@
+decode /Music/Crash/t1.flac size 17592 CRASH
+--- boot1 rc=139 songs.dat: count=0 shown=0 pictures=0 whole=0 making=0x64f06327ae50fa7b mtime=1797270637 tries=1
+decode /Music/Crash/t1.flac size 17592 CRASH
+--- boot2 rc=139 songs.dat: count=0 shown=0 pictures=0 whole=0 making=0x64f06327ae50fa7b mtime=1797270637 tries=2
+given up /Music/Crash/t1.flac
+given up /Music/Crash/t2.flac
+given up /Music/Crash/t3.flac
+decode /Music/Good/ok.flac size 10310
+--- boot3 rc=0 songs.dat: count=4 shown=4 pictures=1 whole=1 making=0x0000000000000000 mtime=0 tries=0
+--- boot4 rc=0 songs.dat: count=4 shown=4 pictures=1 whole=1 making=0x0000000000000000 mtime=0 tries=0
+--- boot5 rc=0 songs.dat: count=4 shown=4 pictures=1 whole=1 making=0x0000000000000000 mtime=0 tries=0

@@ -1,0 +1,371 @@
+CC tests/keys/test_keys.c
+CC apps/album_years.c
+CC apps/itunesdb.c
+CC apps/covers_table.c
+CC apps/cover_noise.c
+CC firmware/common/unicode.c
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:102:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  102 |     [ISO_8859_1]          = { CP_TID_NONE, NULL   , "ISO-8859-1"  },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:103:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  103 |     [ISO_8859_7]          = { CP_TID_ISO , CPF_ISO, "ISO-8859-7"  },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:104:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  104 |     [ISO_8859_8]          = { CP_TID_ISO , CPF_ISO, "ISO-8859-8"  },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:105:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  105 |     [WIN_1251]            = { CP_TID_ISO , CPF_ISO, "CP1251"      },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:106:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  106 |     [ISO_8859_11]         = { CP_TID_ISO , CPF_ISO, "ISO-8859-11" },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:107:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  107 |     [WIN_1256]            = { CP_TID_ISO , CPF_ISO, "CP1256"      },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:108:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  108 |     [ISO_8859_9]          = { CP_TID_ISO , CPF_ISO, "ISO-8859-9"  },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:109:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  109 |     [ISO_8859_2]          = { CP_TID_ISO , CPF_ISO, "ISO-8859-2"  },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:110:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  110 |     [WIN_1250]            = { CP_TID_ISO , CPF_ISO, "CP1250"      },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:111:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  111 |     [WIN_1252]            = { CP_TID_ISO , CPF_ISO, "CP1252"      },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:112:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  112 |     [SJIS]                = { CP_TID_932 , CPF_932, "SJIS"        },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:113:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  113 |     [GB_2312]             = { CP_TID_936 , CPF_936, "GB-2312"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:114:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  114 |     [KSX_1001]            = { CP_TID_949 , CPF_949, "KSX-1001"    },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:115:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  115 |     [BIG_5]               = { CP_TID_950 , CPF_950, "BIG5"        },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:116:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+  116 |     [UTF_8]               = { CP_TID_NONE, NULL   , "UTF-8"       },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/unicode.c:101:29: note: previous initialization is here
+  101 |     [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL   , "unknown"     },
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+15 warnings generated.
+CC firmware/common/pathfuncs.c
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/pathfuncs.c:94:29: warning: initializer overrides prior initialization of this subobject [-Winitializer-overrides]
+   94 |     [STORAGE_ATA_NUM]     = STORAGE_DEC_IDX_ATA,
+      |                             ^~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/firmware/common/pathfuncs.c:92:33: note: previous initialization is here
+   92 |     [0 ... STORAGE_NUM_TYPES] = STORAGE_NUM_DEC_IDX,
+      |                                 ^~~~~~~~~~~~~~~~~~~
+1 warning generated.
+CC firmware/common/crc32.c
+CC firmware/common/strmemccpy.c
+CC firmware/core_alloc.c
+CC firmware/buflib_malloc.c
+CC lib/fixedpoint/fixedpoint.c
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/lib/fixedpoint/fixedpoint.c:101:9: warning: implicit conversion from 'const long' to 'int32_t' (aka 'int') changes value from 2990901561 to -1304065735 [-Wconstant-conversion]
+  101 |     x = cordic_circular_gain;
+      |       ~ ^~~~~~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/lib/fixedpoint/fixedpoint.c:410:22: warning: absolute value function 'abs' given an argument of type 'long' but has parameter of type 'int' which may cause truncation of value [-Wabsolute-value]
+  410 |     k = (FP_MUL_FRAC(abs(x), fp_ln2_inv) + fp_half) & ~fp_mask;
+      |                      ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/lib/fixedpoint/fixedpoint.c:410:22: note: use function 'labs' instead
+  410 |     k = (FP_MUL_FRAC(abs(x), fp_ln2_inv) + fp_half) & ~fp_mask;
+      |                      ^~~
+      |                      labs
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/lib/fixedpoint/fixedpoint.c:359:34: note: expanded from macro 'FP_MUL_FRAC'
+  359 | #define FP_MUL_FRAC(x, y) fp_mul(x, y, fracbits)
+      |                                  ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/lib/fixedpoint/fixedpoint.h:77:46: note: expanded from macro 'fp_mul'
+   77 | #define fp_mul(x, y, z) (long)((((long long)(x)) * ((long long)(y))) >> (z))
+      |                                              ^
+2 warnings generated.
+CC apps/sortkey.c
+CC tests/lib/check.c
+CC tests/lib/stubs.c
+CC tests/lib/simfs.c
+CC apps/file_write.c
+LD test_keys
+Undefined symbols for architecture arm64:
+  "_lp_column_orders", referenced from:
+      _write_playlist in itunesdb.o
+      _write_playlist in itunesdb.o
+  "_tagcache_runtime_by_hash", referenced from:
+      _pc_load in itunesdb.o
+ld: symbol(s) not found for architecture arm64
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+make: *** [/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/build/test_keys] Error 1
+CC tests/itunesdb/test_itunesdb.c
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:303:32: error: incompatible pointer to integer conversion passing 'const char *' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  303 |     if (!itunesdb_get_metadata(path, &id3, &rt, &date, &added))
+      |                                ^~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1303:37: note: passing argument to parameter 'hash' here
+ 1303 | bool itunesdb_get_metadata(uint64_t hash, struct mp3entry *id3,
+      |                                     ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:526:35: error: incompatible pointer to integer conversion passing 'char[260]' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  526 |         CHECK(itunesdb_has_record(want.record[i]));
+      |                                   ^~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lib/check.h:44:15: note: expanded from macro 'CHECK'
+   44 |         if (!(cond)) \
+      |               ^~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1298:35: note: passing argument to parameter 'hash' here
+ 1298 | bool itunesdb_has_record(uint64_t hash)
+      |                                   ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:527:34: error: incompatible pointer to integer conversion passing 'char[260]' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  527 |         if (!itunesdb_has_record(want.record[i]))
+      |                                  ^~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1298:35: note: passing argument to parameter 'hash' here
+ 1298 | bool itunesdb_has_record(uint64_t hash)
+      |                                   ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:532:36: error: incompatible pointer to integer conversion passing 'char[260]' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  532 |         CHECK(!itunesdb_has_record(want.norecord[i]));
+      |                                    ^~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lib/check.h:44:15: note: expanded from macro 'CHECK'
+   44 |         if (!(cond)) \
+      |               ^~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1298:35: note: passing argument to parameter 'hash' here
+ 1298 | bool itunesdb_has_record(uint64_t hash)
+      |                                   ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:533:33: error: incompatible pointer to integer conversion passing 'char[260]' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  533 |         if (itunesdb_has_record(want.norecord[i]))
+      |                                 ^~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1298:35: note: passing argument to parameter 'hash' here
+ 1298 | bool itunesdb_has_record(uint64_t hash)
+      |                                   ^
+5 errors generated.
+make: *** [/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/build/obj/itunesdb/test_itunesdb.o] Error 1
+CC tests/covers/test_covers.c
+LD test_covers
+sums as a byte at a time: 66121 buffers
+covers     148383 checks, 0 failed
+CC tests/noise/test_cover_noise.c
+LD test_cover_noise
+noise      86 checks, 0 failed
+CC tests/wheel/test_wheel.c
+CC tests/wheel/ref/apps.c
+CC tests/wheel/ref/button-clickwheel.c
+CC firmware/target/arm/ipod/button-clickwheel.c, at 0.3 s
+CC firmware/target/arm/ipod/button-clickwheel.c
+CC firmware/drivers/wheel_policy.c
+LD test_wheel
+wheel      scripted: 15 cases, 5015 packets, 907 posts; posts by stage 372 87 91 82 75 75 125
+wheel      random: seed 20261115, 721 sessions, 1814679 packets, 100006 posts, 203479 steps, 213.6 min, USEC_TIMER came round 3 times
+wheel      random in a game, buttons held: seed 20261115, 209 sessions, 502021 packets, 30178 posts, 57204 steps, 61.7 min, USEC_TIMER came round 1 times
+wheel      posts by stage, all: 79480 15533 11104 7813 5621 4073 7467
+wheel      consumers: 509120 data and list lengths
+wheel      random with buttons: 370 sessions, 1021236 packets, 30119 posts; 3509 presses, 325981 readings quiet, 3509 quiet ends, 1756 followed by a post
+wheel      3163527 checks, 0 failed
+CONFIGURE warble
+MAKE warble
+codecs     17 fixtures, 0 failed (11.3 s)
+id3v22-tcp.mp3           compilation
+id3v23-tcmp.mp3          compilation
+id3v24-tcmp.mp3          compilation
+id3v23-tcmp0.mp3         -
+id3v24-none.mp3          -
+cpil.m4a                 compilation
+cpil0.m4a                -
+none.m4a                 -
+compilation.flac         compilation
+compilation0.flac        -
+none.flac                -
+compilation.ogg          compilation
+none.ogg                 -
+compilation.opus         compilation
+ape-compilation.wv       compilation
+ape-compilation0.wv      -
+none.wv                  -
+44 files of tags filling the buffer, 12 of them before the picture, read as without the mark
+0 of 61 failed
+CC test_disk_ipod
+CC test_disk_sim
+CC test_disk_flash
+CC test_disk_notata
+fatal: invalid object name '1be9ae95b6'.
+Traceback (most recent call last):
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 101, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 90, in main
+    text = ref()
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 39, in ref
+    lines('apps/photos_panel.c', 282, 297), '\n',
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 31, in lines
+    text = show(path).split('\n')
+           ~~~~^^^^^^
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 27, in show
+    return subprocess.check_output(['git', '-C', ROOT, 'show', f'{BASE}:{path}'],
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                   text=True)
+                                   ^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 587, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               **kwargs).stdout
+               ^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 692, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command ['git', '-C', '/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards', 'show', '1be9ae95b6:apps/photos_panel.c'] returned non-zero exit status 128.
+make: *** [check-disk] Error 1
+CC test_lines_ref.o
+In file included from /Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/test_lines.c:54:
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/ref/library_playlists.c:687:6: error: conflicting types for 'lp_write_file'
+  687 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/library_playlists.h:106:6: note: previous declaration is here
+  106 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^
+In file included from /Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/test_lines.c:54:
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/ref/library_playlists.c:778:45: error: too few arguments to function call, expected 6, have 4
+  778 |     if (lp_write_file(file, songs, n, &state))
+      |         ~~~~~~~~~~~~~                       ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/library_playlists.h:106:6: note: 'lp_write_file' declared here
+  106 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  107 |                    struct lp_state *state, void *buf, size_t size);
+      |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/test_lines.c:54:
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/ref/library_playlists.c:1018:45: error: too few arguments to function call, expected 6, have 4
+ 1018 |         lp_write_file(file, songs, n, &state);
+      |         ~~~~~~~~~~~~~                       ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/library_playlists.h:106:6: note: 'lp_write_file' declared here
+  106 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  107 |                    struct lp_state *state, void *buf, size_t size);
+      |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/test_lines.c:54:
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/ref/library_playlists.c:1627:66: error: too few arguments to function call, expected 6, have 4
+ 1627 |         if (!lp_write_file(lp.file, lp.songs, lp.total, &lp.state))
+      |              ~~~~~~~~~~~~~                                       ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/library_playlists.h:106:6: note: 'lp_write_file' declared here
+  106 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  107 |                    struct lp_state *state, void *buf, size_t size);
+      |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+4 errors generated.
+make: *** [/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/build/obj/lines/test_lines_ref.o] Error 1
+CC lines/host.o
+CC lines/simfs.o
+CC lines/unused.o
+CC test_lines_new.o
+CC apps/line_reader.c
+LD test_lines_new
+Undefined symbols for architecture arm64:
+  "_action_userabort", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_audio_stop_for_other_music", referenced from:
+      _lp_play in test_lines_new.o
+  "_get_action_statuscode", referenced from:
+      _lp_view in test_lines_new.o
+  "_playlist_insert_context_add", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_playlist_insert_context_create", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_playlist_insert_context_release", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_playlist_insert_playlist", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_tagcache_sort_keys", referenced from:
+      _cmp_keys in test_lines_new.o
+      _cmp_keys in test_lines_new.o
+ld: symbol(s) not found for architecture arm64
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+make: *** [/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/build/test_lines_new] Error 1
+CC tests/panic/test_panic_record.c
+CC firmware/common/panic_record.c
+LD test_panic_record
+panic_record 119 checks, 0 failed
+CC tests/hang/test_hang.c
+LD test_hang
+hang       783 checks, 0 failed
+CC tests/fw/test_fw.c
+CC fw/simfs.o
+LD test_fw
+file_write: 832 cases, 41728 runs: 24668 with a failure, 16228 cut (new raised 1268, old kept 7841, a cache lost 288); 5352 commits over a failed one's leftovers
+file_write 250556 checks, 0 failed
+CC tests/orders/test_orders.c
+LD test_orders
+orders: 2140 proved from the hint, 865 sorted in full
+orders     4160 checks, 0 failed
+CC tests/bar/test_skin_ratio.c
+LD test_skin_ratio
+bar 276 px, 5 h track at 4 h 30 min: was 9, is 248
+%pX's estimate, 72 min of 2 h, in thousandths: was 3, is 600
+%px, 12 h of 13 h: was 0%, is 92%
+skin_ratio 1017694 checks, 0 failed
+CC tests/iap/test_iap.c
+CC firmware/usbstack/iap/libiap/debug.c
+CC firmware/usbstack/iap/libiap/fid-token-values.c
+CC firmware/usbstack/iap/libiap/hid.c
+CC firmware/usbstack/iap/libiap/iap.c
+CC firmware/usbstack/iap/libiap/notification.c
+CC firmware/usbstack/iap/libiap/span.c
+LD test_iap
+iap        1735 checks, 0 failed
+CC tests/iap2/test_iap2.c
+CC firmware/usbstack/iap2/link.c
+CC firmware/usbstack/iap2/control.c
+CC firmware/usbstack/iap2/artwork.c
+LD test_iap2
+CC tests/iap2/test_iap2_copy.c
+CC firmware/usbstack/iap2/copy.c
+LD test_iap2_copy
+iap2       29017 checks, 0 failed
+iap2 copy  150 checks, 0 failed
+CC firmware/usbstack/usb_acclog.c
+CC firmware/common/acclog.c
+CC tests/usblog/test_usb_acclog.c
+LD test_usb_acclog
+usblog     26 checks, 0 failed
+CC firmware/usbstack/usb_fallback.c
+CC tests/usblog/test_usb_fallback.c
+LD test_usb_fallback
+usbfallback 150 checks, 0 failed
+make: Target `check' not remade because of errors.

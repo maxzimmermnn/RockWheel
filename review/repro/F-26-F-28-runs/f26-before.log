@@ -1,0 +1,14 @@
+decode /Music/Crash/t1.flac size 17592 CRASH
+--- boot1 rc=139 songs.dat: count=0 shown=0 pictures=0 whole=0 making=0x64f06327ae50fa7b mtime=1797270403 tries=1
+decode /Music/Crash/t1.flac size 17592 CRASH
+--- boot2 rc=139 songs.dat: count=0 shown=0 pictures=0 whole=0 making=0x64f06327ae50fa7b mtime=1797270403 tries=2
+given up /Music/Crash/t1.flac
+decode /Music/Crash/t2.flac size 17592 CRASH
+--- boot3 rc=139 songs.dat: count=0 shown=0 pictures=0 whole=0 making=0x8c61772e58b05ac8 mtime=1797270403 tries=1
+decode /Music/Crash/t1.flac size 17592 CRASH
+--- boot4 rc=139 songs.dat: count=0 shown=0 pictures=0 whole=0 making=0x64f06327ae50fa7b mtime=1797270403 tries=1
+decode /Music/Crash/t1.flac size 17592 CRASH
+--- boot5 rc=139 songs.dat: count=0 shown=0 pictures=0 whole=0 making=0x64f06327ae50fa7b mtime=1797270403 tries=2
+given up /Music/Crash/t1.flac
+decode /Music/Crash/t2.flac size 17592 CRASH
+--- boot6 rc=139 songs.dat: count=0 shown=0 pictures=0 whole=0 making=0x8c61772e58b05ac8 mtime=1797270403 tries=1

@@ -1,0 +1,30 @@
+waitidle 3000 120000
+Return
+waitidle 1500 30000
+Return
+waitidle 1500 30000
+Return
+waitidle 3000 60000
+dump
+wheel 3 2
+waitidle 1500 30000
+wheel 5 4
+waitidle 1500 30000
+dump
+wheel 9 4
+waitidle 1500 30000
+wheel -9 2
+waitidle 1500 30000
+dump
+wheel 2 1
+waitidle 1500 30000
+Return
+waitidle 2000 30000
+dump
+Return
+wait 8000
+dump
+Escape
+waitidle 1500 30000
+dump
+quit

@@ -1,0 +1,9 @@
+Read metadata for /private/tmp/claude-501/s/112905695196/scratchpad/f10/b48.flac
+Path: /private/tmp/claude-501/s/112905695196/scratchpad/f10/b48.flac
+Codec: FLAC
+Bitrate: 1069 kb/s
+Frequency: 48000 Hz
+File size without headers: 8021907
+Song length: 60000 ms
+VBR: true
+Loading /Users/maxzimmermann/Documents/rockwheel-classic/wt/g1/tests/build/warble/lib/rbcodec/codecs/flac.codec

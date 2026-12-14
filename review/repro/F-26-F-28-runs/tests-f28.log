@@ -1,0 +1,184 @@
+LD test_keys
+Undefined symbols for architecture arm64:
+  "_lp_column_orders", referenced from:
+      _write_playlist in itunesdb.o
+      _write_playlist in itunesdb.o
+  "_tagcache_runtime_by_hash", referenced from:
+      _pc_load in itunesdb.o
+ld: symbol(s) not found for architecture arm64
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+make: *** [/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/build/test_keys] Error 1
+CC tests/itunesdb/test_itunesdb.c
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:303:32: error: incompatible pointer to integer conversion passing 'const char *' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  303 |     if (!itunesdb_get_metadata(path, &id3, &rt, &date, &added))
+      |                                ^~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1303:37: note: passing argument to parameter 'hash' here
+ 1303 | bool itunesdb_get_metadata(uint64_t hash, struct mp3entry *id3,
+      |                                     ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:526:35: error: incompatible pointer to integer conversion passing 'char[260]' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  526 |         CHECK(itunesdb_has_record(want.record[i]));
+      |                                   ^~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lib/check.h:44:15: note: expanded from macro 'CHECK'
+   44 |         if (!(cond)) \
+      |               ^~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1298:35: note: passing argument to parameter 'hash' here
+ 1298 | bool itunesdb_has_record(uint64_t hash)
+      |                                   ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:527:34: error: incompatible pointer to integer conversion passing 'char[260]' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  527 |         if (!itunesdb_has_record(want.record[i]))
+      |                                  ^~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1298:35: note: passing argument to parameter 'hash' here
+ 1298 | bool itunesdb_has_record(uint64_t hash)
+      |                                   ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:532:36: error: incompatible pointer to integer conversion passing 'char[260]' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  532 |         CHECK(!itunesdb_has_record(want.norecord[i]));
+      |                                    ^~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lib/check.h:44:15: note: expanded from macro 'CHECK'
+   44 |         if (!(cond)) \
+      |               ^~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1298:35: note: passing argument to parameter 'hash' here
+ 1298 | bool itunesdb_has_record(uint64_t hash)
+      |                                   ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/itunesdb/test_itunesdb.c:533:33: error: incompatible pointer to integer conversion passing 'char[260]' to parameter of type 'uint64_t' (aka 'unsigned long long') [-Wint-conversion]
+  533 |         if (itunesdb_has_record(want.norecord[i]))
+      |                                 ^~~~~~~~~~~~~~~~
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/itunesdb.c:1298:35: note: passing argument to parameter 'hash' here
+ 1298 | bool itunesdb_has_record(uint64_t hash)
+      |                                   ^
+5 errors generated.
+make: *** [/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/build/obj/itunesdb/test_itunesdb.o] Error 1
+sums as a byte at a time: 66121 buffers
+covers     148383 checks, 0 failed
+noise      86 checks, 0 failed
+wheel      scripted: 15 cases, 5015 packets, 907 posts; posts by stage 372 87 91 82 75 75 125
+wheel      random: seed 20261115, 721 sessions, 1814679 packets, 100006 posts, 203479 steps, 213.6 min, USEC_TIMER came round 3 times
+wheel      random in a game, buttons held: seed 20261115, 209 sessions, 502021 packets, 30178 posts, 57204 steps, 61.7 min, USEC_TIMER came round 1 times
+wheel      posts by stage, all: 79480 15533 11104 7813 5621 4073 7467
+wheel      consumers: 509120 data and list lengths
+wheel      random with buttons: 370 sessions, 1021236 packets, 30119 posts; 3509 presses, 325981 readings quiet, 3509 quiet ends, 1756 followed by a post
+wheel      3163527 checks, 0 failed
+MAKE warble
+codecs     17 fixtures, 0 failed (1.8 s)
+id3v22-tcp.mp3           compilation
+id3v23-tcmp.mp3          compilation
+id3v24-tcmp.mp3          compilation
+id3v23-tcmp0.mp3         -
+id3v24-none.mp3          -
+cpil.m4a                 compilation
+cpil0.m4a                -
+none.m4a                 -
+compilation.flac         compilation
+compilation0.flac        -
+none.flac                -
+compilation.ogg          compilation
+none.ogg                 -
+compilation.opus         compilation
+ape-compilation.wv       compilation
+ape-compilation0.wv      -
+none.wv                  -
+44 files of tags filling the buffer, 12 of them before the picture, read as without the mark
+0 of 61 failed
+fatal: invalid object name '1be9ae95b6'.
+Traceback (most recent call last):
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 101, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 90, in main
+    text = ref()
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 39, in ref
+    lines('apps/photos_panel.c', 282, 297), '\n',
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 31, in lines
+    text = show(path).split('\n')
+           ~~~~^^^^^^
+  File "/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/disk/make_ref.py", line 27, in show
+    return subprocess.check_output(['git', '-C', ROOT, 'show', f'{BASE}:{path}'],
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                   text=True)
+                                   ^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 587, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               **kwargs).stdout
+               ^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 692, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command ['git', '-C', '/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards', 'show', '1be9ae95b6:apps/photos_panel.c'] returned non-zero exit status 128.
+make: *** [check-disk] Error 1
+CC test_lines_ref.o
+In file included from /Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/test_lines.c:54:
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/ref/library_playlists.c:687:6: error: conflicting types for 'lp_write_file'
+  687 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/library_playlists.h:106:6: note: previous declaration is here
+  106 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^
+In file included from /Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/test_lines.c:54:
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/ref/library_playlists.c:778:45: error: too few arguments to function call, expected 6, have 4
+  778 |     if (lp_write_file(file, songs, n, &state))
+      |         ~~~~~~~~~~~~~                       ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/library_playlists.h:106:6: note: 'lp_write_file' declared here
+  106 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  107 |                    struct lp_state *state, void *buf, size_t size);
+      |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/test_lines.c:54:
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/ref/library_playlists.c:1018:45: error: too few arguments to function call, expected 6, have 4
+ 1018 |         lp_write_file(file, songs, n, &state);
+      |         ~~~~~~~~~~~~~                       ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/library_playlists.h:106:6: note: 'lp_write_file' declared here
+  106 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  107 |                    struct lp_state *state, void *buf, size_t size);
+      |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/test_lines.c:54:
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/lines/ref/library_playlists.c:1627:66: error: too few arguments to function call, expected 6, have 4
+ 1627 |         if (!lp_write_file(lp.file, lp.songs, lp.total, &lp.state))
+      |              ~~~~~~~~~~~~~                                       ^
+/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/apps/library_playlists.h:106:6: note: 'lp_write_file' declared here
+  106 | bool lp_write_file(const char *file, struct lp_song *songs, int count,
+      |      ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  107 |                    struct lp_state *state, void *buf, size_t size);
+      |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+4 errors generated.
+make: *** [/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/build/obj/lines/test_lines_ref.o] Error 1
+CC test_lines_new.o
+LD test_lines_new
+Undefined symbols for architecture arm64:
+  "_action_userabort", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_audio_stop_for_other_music", referenced from:
+      _lp_play in test_lines_new.o
+  "_get_action_statuscode", referenced from:
+      _lp_view in test_lines_new.o
+  "_playlist_insert_context_add", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_playlist_insert_context_create", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_playlist_insert_context_release", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_playlist_insert_playlist", referenced from:
+      _lp_insert_playlist in test_lines_new.o
+  "_tagcache_sort_keys", referenced from:
+      _cmp_keys in test_lines_new.o
+      _cmp_keys in test_lines_new.o
+ld: symbol(s) not found for architecture arm64
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+make: *** [/Users/maxzimmermann/Documents/rockwheel-classic/wt/cover-guards/tests/build/test_lines_new] Error 1
+panic_record 119 checks, 0 failed
+hang       783 checks, 0 failed
+file_write: 832 cases, 41728 runs: 24668 with a failure, 16228 cut (new raised 1268, old kept 7841, a cache lost 288); 5352 commits over a failed one's leftovers
+file_write 250556 checks, 0 failed
+orders: 2140 proved from the hint, 865 sorted in full
+orders     4160 checks, 0 failed
+bar 276 px, 5 h track at 4 h 30 min: was 9, is 248
+%pX's estimate, 72 min of 2 h, in thousandths: was 3, is 600
+%px, 12 h of 13 h: was 0%, is 92%
+skin_ratio 1017694 checks, 0 failed
+iap        1735 checks, 0 failed
+iap2       29017 checks, 0 failed
+iap2 copy  150 checks, 0 failed
+usblog     26 checks, 0 failed
+usbfallback 150 checks, 0 failed
+make: Target `check' not remade because of errors.

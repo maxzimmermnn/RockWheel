@@ -1,0 +1,9 @@
+decode /Playlist-Tracks/01 Playlist Only One.flac CRASH
+--- boot1 rc=139 covers.key 20 bytes: 4b434c50050000003c000000000000008d3dbe6c | marker album=0x5f532c1a70901ce9 tries=1 | ae86d7c7d46e585f.tag covers_id=0x0
+decode /Playlist-Tracks/01 Playlist Only One.flac CRASH
+--- boot2 rc=139 covers.key 20 bytes: 4b434c50050000003c000000000000008d3dbe6c | marker album=0x5f532c1a70901ce9 tries=2 | ae86d7c7d46e585f.tag covers_id=0x0
+  health: 1 playlists: a picture given up, as its decoding ended 2 boots: /Playlist-Tracks/01 Playlist Only One.flac
+  health: 1 playlists: 2 covers outside the library made in 0 ms (the most 0 ms)
+  health: 1 playlists: Updating Library made 2 covers outside the library in 0 ms
+--- boot3 rc=0 covers.key 52 bytes: 4b434c50050000003c000000020000008d3dbe6ce91c90701a2c535ffeffffff | marker album=0x0 tries=0 | ae86d7c7d46e585f.tag covers_id=0x6cbe3d8d
+--- boot4 rc=0 covers.key 52 bytes: 4b434c50050000003c000000020000008d3dbe6ce91c90701a2c535ffeffffff | marker album=0x0 tries=0 | ae86d7c7d46e585f.tag covers_id=0x6cbe3d8d

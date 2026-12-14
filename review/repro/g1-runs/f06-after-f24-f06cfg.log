@@ -1,0 +1,22 @@
+init_volume_names: vol<0> = <HDD0> 
+scrobbler: 17921 bytes of memory taken
+read_bmp_file: can't open '/.rockbox/photos_panel.bmp', rc: -3
+Couldn't load '/.rockbox/photos_panel.bmp' (18446744073709551615)
+statvfs: frsize=4096 blocks=487113810 bfree=26558819
+statvfs: frsize=4096 blocks=487113810 bfree=26558822
+statvfs: frsize=4096 blocks=487113810 bfree=26558820
+statvfs: frsize=4096 blocks=487113810 bfree=26558819
+statvfs: frsize=4096 blocks=487113810 bfree=26558804
+playlist resume: quiet, 0 tracks, not all read
+scrobbler: 0 bytes to the log: not written
+Writing changed user_settings to disk
+Writing system_status to disk
+Rockbox compiled with SDL 2.32.74 but running on SDL 2.32.74
+RBSIM_SPEED: the clock runs 4 times as fast, the music silent
+RBSIM_SCRIPT: /tmp/g1-f06/script.txt, keys 20 ms apart
+SDL Audio Drivers supported:
+   coreaudio 
+   disk 
+   dummy (active)
+SDL Audio Devices present:
+  'System audio playback device'

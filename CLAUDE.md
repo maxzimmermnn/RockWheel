@@ -86,6 +86,14 @@ make -j10 && make fullinstall    # installiert nach ./simdisk
 
 `/build*` ist per `.gitignore` ausgeschlossen.
 
+**Tests:** `make -k -C tests check` (vier Ziele sind seit jeher rot: `check-keys`,
+`check-itunesdb`, `check-lines`, `check-disk`). Dateisystem-Crashtest: `tools/fstest/run.py`
+(`GEOM=6g NATIVE=512 FSTEST_BPB_SECTOR=4096` entspricht der Karte des Nutzers). Simulator
+ohne Fenster per Skript: `RBSIM_SCRIPT=<datei>` mit `SDL_VIDEODRIVER=dummy`, Befehle in
+`firmware/target/hosted/sdl/button-sdl.c`; Beispiele und ASan-Aufruf in
+`review/repro/sim/`. Review, Befunde und Fuzz-Harnesses: `review/` (Bericht
+`review/REPORT.md`).
+
 **PATH:** Anacondas `nm`/`ld` stehen im PATH vor den System-Tools und machen Builds kaputt
 (leere Overlay-Offsets in `.link`-Dateien, Simulator-Link scheitert an
 `-no_warn_duplicate_libraries`). Deshalb mit sauberem PATH bauen:
