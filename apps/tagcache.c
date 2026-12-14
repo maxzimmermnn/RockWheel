@@ -1167,12 +1167,21 @@ static bool commit_room(int tmpfd, long new_entries)
 #define commit_room(tmpfd, new_entries) true
 #endif
 
+/* From the commit's swap of the files until they're all in place
+   (commit_swap()), and until a retry finishes a swap that failed: the files
+   may be old and new mixed, and one may be missing for a moment. They're
+   not opened meanwhile. Such a refusal leaves tc_stat.ready alone, which the
+   swap's end sets: a lookup that found the master missing during the swap
+   switched the database off until the commit's end. */
+static volatile bool swap_pending;
+
 static int open_tag_fd(struct tagcache_header *hdr, int tag, bool write)
 {
     int fd;
     char fname[MAX_PATH];
 
-    if (TAGCACHE_IS_NUMERIC(tag) || tag < 0 || tag >= TAG_COUNT)
+    if (TAGCACHE_IS_NUMERIC(tag) || tag < 0 || tag >= TAG_COUNT
+        || swap_pending)
         return -1;
 
     fd = open_pathfmt(fname, sizeof(fname),
@@ -1204,6 +1213,8 @@ static int open_master_fd(struct master_header *hdr, bool write)
     int fd;
     int rc;
 
+    if (swap_pending)
+        return -1;
     fd = open_db_fd(TAGCACHE_FILE_MASTER, write ? O_RDWR : O_RDONLY);
     if (fd < 0)
     {
@@ -7231,6 +7242,7 @@ static void commit_drop(void)
     remove_files();
     remove_scan_files();
     remove_db_file(TAGCACHE_FILE_JOURNAL);
+    swap_pending = false;
 }
 
 /* Puts the new files in place of the old ones, and lets the temporary file
@@ -7239,21 +7251,37 @@ static void commit_drop(void)
    add_dir_entry()), and the next boot took either for done, the old file
    then read with the new ones. The old one goes first; a new one already
    gone was put in place before a cut, or lost by one, which the check after
-   tells. A failure or a file not the commit's drops the database rather
-   than leave the files mixed. */
-static bool commit_swap(const struct commit_journal *j)
+   tells: a file not the commit's drops the database rather than leave the
+   files mixed.
+   A remove or rename that fails, as for a read error or a folder that
+   can't grow on a full disk, leaves the journal for the next commit or boot
+   to try again, the database off meanwhile (swap_pending); *untouched then
+   says whether every file was still as before the swap. */
+static bool commit_swap(const struct commit_journal *j, bool *untouched)
 {
     char from[32], to[32];
+    *untouched = true;
+    swap_pending = true;
     for (int i = 0; i < SWAP_FILES; i++)
     {
         if (!swap_names(i, from, to, sizeof(to)) || swap_file_size(from) < 0)
             continue;
-        if ((remove_db_file(to) < 0 && errno != ENOENT)
-            || rename_db_file(from, to) < 0)
-        {
-            commit_drop();
-            return false;
-        }
+        bool had = true; /* to, before this step */
+        if (remove_db_file(to) == 0)
+            *untouched = false;
+        else if (errno == ENOENT)
+            had = false;
+        else
+            goto failed;
+        if (rename_db_file(from, to) < 0)
+            goto failed;
+        *untouched = false;
+        continue;
+    failed:
+        *untouched = *untouched && swap_file_size(from) >= 0
+                     && (swap_file_size(to) >= 0) == had;
+        logf("commit swap failed at %s", to);
+        return false;
     }
     if (!swap_whole(j))
     {
@@ -7262,6 +7290,7 @@ static bool commit_swap(const struct commit_journal *j)
     }
     remove_scan_files();
     remove_db_file(TAGCACHE_FILE_JOURNAL);
+    swap_pending = false;
     return true;
 }
 
@@ -7297,17 +7326,43 @@ static void commit_undo(const struct commit_journal *j)
         }
     }
     remove_db_file(TAGCACHE_FILE_JOURNAL);
+    swap_pending = false;
 }
 
-/* Undoes or finishes a commit a reboot cut short. An older firmware's
-   journal of a swap, which renamed over the old files, has no sizes to
-   check what it left by: the database is dropped. */
-static void commit_recover(void)
+/* commit()'s swap. One that failed before anything was put in place is
+   undone, the old database kept as a commit that fails before its swap; a
+   journal of the build for that, in place of the swap's, before the new
+   files go. After that, the swap's journal stays for the next commit or
+   boot to finish it. */
+static bool commit_swap_or_undo(struct commit_journal *j)
+{
+    bool untouched;
+    if (commit_swap(j, &untouched))
+        return true;
+    if (untouched && swap_pending)
+    {
+        j->state = JOURNAL_BUILDING;
+        if (write_journal(j))
+        {
+            commit_undo(j);
+            return false;
+        }
+    }
+    if (swap_pending)
+        tc_stat.ready = false;
+    return false;
+}
+
+/* Undoes or finishes a commit a reboot or a failure cut short. An older
+   firmware's journal of a swap, which renamed over the old files, has no
+   sizes to check what it left by: the database is dropped. False if a swap
+   failed again: its journal stays, the database off until it's done. */
+static bool commit_recover(void)
 {
     struct commit_journal j;
     int fd = open_db_fd(TAGCACHE_FILE_JOURNAL, O_RDONLY);
     if (fd < 0)
-        return;
+        return true;
     const ssize_t got = read(fd, &j, sizeof(j));
     close(fd);
     const bool whole = got >= JOURNAL_OLD_SIZE && j.magic == TAGCACHE_MAGIC;
@@ -7316,13 +7371,18 @@ static void commit_recover(void)
          "finishing it" : "undoing it");
     if (whole && j.state == JOURNAL_SWAPPING)
     {
-        if (got == sizeof(j))
-            commit_swap(&j);
-        else
+        bool untouched;
+        if (got != sizeof(j))
             commit_drop();
+        else if (!commit_swap(&j, &untouched) && swap_pending)
+        {
+            tc_stat.ready = false;
+            return false;
+        }
     }
     else
         commit_undo(whole ? &j : NULL);
+    return true;
 }
 
 /* the master file into commit_idx, which has room for capacity entries,
@@ -7664,7 +7724,8 @@ static bool commit(void)
         sleep(1);
 
     /* one that failed to put its files in place would leave them mixed */
-    commit_recover();
+    if (!commit_recover())
+        return false;
 
 #if !defined(PLUGIN)
     int fd = open_db_fd(TAGCACHE_FILE_NOCOMMIT, O_RDONLY);
@@ -8054,7 +8115,7 @@ static bool commit(void)
         if (!write_journal(&journal))
             goto commit_error;
         journal_written = false;
-        if (!commit_swap(&journal))
+        if (!commit_swap_or_undo(&journal))
             goto commit_error;
 #ifdef TAGCACHE_SORT_FIELDS
         initials_commit = tcmh.commitid;
@@ -10131,7 +10192,7 @@ static bool load_tagcache(void)
 
     tcrc_buffer_lock(); /* lock for the rest of the scan, simpler to handle */
 
-    fd = open_db_fd(TAGCACHE_FILE_MASTER, O_RDONLY);
+    fd = swap_pending ? -1 : open_db_fd(TAGCACHE_FILE_MASTER, O_RDONLY);
     if (fd < 0)
     {
         logf("tagcache open failed");
@@ -13710,6 +13771,8 @@ static void tagcache_thread(void)
                 break;
 
             case Q_REBUILD:
+                /* and a commit whose swap waits to be tried again */
+                commit_undo(NULL);
                 remove_files();
                 remove_scan_files();
                 tagcache_build();

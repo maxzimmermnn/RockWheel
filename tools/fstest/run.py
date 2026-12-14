@@ -28,6 +28,10 @@ Then, without cuts, what errno open() sets, and the FAT's sectors each write
 past a full volume's last cluster reads (fstest full), and whether a second
 stream of a file is right after its write failed there (fstest two).
 
+Then, with db-swap, "db-fail": the database commit's swap with each of its
+removes and renames failing in turn, then the next boot's recovery (fstest
+dbfail); "db-fail-again" with that failing once too.
+
 Then "l1" (--only l1): the name readdir() gives a short-only entry after
 long entries that have no short one and a free entry.
 
@@ -368,6 +372,14 @@ def main():
         print("%s%s%s" % ("" if ok else "two streams: BAD: ", said,
                           "; check: " + ",".join(sorted(found))
                           if found else ""))
+        os.remove(img)
+    if "db-swap" in names:
+        # the database commit's swap, a remove or rename failing (fstest dbfail)
+        img = os.path.join(work, name, "dbfail.img")
+        fatimg.mkfs(img)
+        sh(fstest, "setup", "db-swap", img)
+        ok, said = run(fstest, "dbfail", img)
+        print(said if ok else "dbfail: BAD: " + said, flush=True)
         os.remove(img)
     if not args.only or "l1" in args.only.split(","):
         # long entries without their short one, a free entry, then a

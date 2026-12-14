@@ -34,6 +34,9 @@
        the next writer takes every free cluster: is the other file whole
    fstest cut <img> <journal> <k> <out>
        out: img after the first k writes of the journal, nothing more
+   fstest dbfail <img>
+       after "setup db-swap": the database commit's swap with each of its
+       removes and renames failing in turn, then the next boot's recovery
    fstest ls <img>
        every folder's entries as readdir() gives them: name, attributes, size
    fstest l1 <img>
@@ -1820,6 +1823,18 @@ static void db_setup(bool old_journal)
     for (int i = 0; i < SWAP_FILES; i++)
         j.new_size[i] = swap_names(i, from, to, sizeof to) ?
                         swap_file_size(from) : -1;
+    /* the files written to in place, as they were, for an undo */
+    for (int tag = 0; tag < TAG_COUNT; tag++)
+    {
+        if (TAGCACHE_IS_NUMERIC(tag) || TAGCACHE_IS_SORTED(tag))
+            continue;
+        snprintf(to, sizeof to, TAGCACHE_FILE_INDEX, tag);
+        int fd = open_db_fd(to, O_RDONLY);
+        j.size[tag] = fd < 0 ? -1 : (int32_t)ffilesize(fd);
+        if (fd >= 0 && (read(fd, &j.hdr[tag], sizeof j.hdr[tag])
+                        != sizeof j.hdr[tag] || close(fd) < 0))
+            fail(to);
+    }
     if (old_journal)
     {
         int fd = open_db_fd(TAGCACHE_FILE_JOURNAL, O_WRONLY | O_CREAT);
@@ -1841,14 +1856,30 @@ static void db_old_setup(void)
     db_setup(true);
 }
 
-/* commit()'s swap, with the journal it holds in memory */
-static void db_swap_action(void)
+/* commit()'s swap, with the journal it holds in memory; failing, a remove
+   or rename that fails in it (tagcache_host.h), -1 for none */
+static bool db_commit_swap(int failing)
 {
     struct commit_journal j;
     int fd = open_db_fd(TAGCACHE_FILE_JOURNAL, O_RDONLY);
     if (fd < 0 || read(fd, &j, sizeof j) != sizeof j || close(fd) < 0)
         fail("journal");
-    commit_swap(&j);
+    fail_op = failing;
+    fs_ops = 0;
+    const bool done = commit_swap_or_undo(&j);
+    fail_op = -1;
+    return done;
+}
+
+static void db_swap_action(void)
+{
+    db_commit_swap(-1);
+}
+
+/* the first remove failing: the commit undone, the old database kept */
+static void db_undo_action(void)
+{
+    db_commit_swap(0);
 }
 
 /* the boot's */
@@ -1857,16 +1888,16 @@ static void db_recover_action(void)
     commit_recover();
 }
 
-/* After the next boot's recovery: "new", every file the commit's, or
-   "dropped", the master and the tag files gone (the Sort file and the
-   order's mark may stay, old or new); nothing of the swap left over. The
+/* The database as it is: "new", every file the commit's; "old", every
+   file as before it, the scan's file kept for the next commit (an undo);
+   or "dropped", the master and the tag files gone (the Sort file and the
+   order's mark may stay, old or new). Nothing of the swap left over. The
    order's mark may be lost to a cut in its rename: the database stands
    without it, which is sorted again ("new, no order"). */
-static bool db_post(char *verdict, size_t max)
+static bool db_state(char *verdict, size_t max)
 {
     char from[32], to[32], names[32], states[SWAP_FILES + 1];
-    commit_recover();
-    bool all_new = true, dropped = true, order_lost = false;
+    bool all_old = true, all_new = true, dropped = true, order_lost = false;
     int n = 0;
     for (int i = 0; i < SWAP_FILES; i++)
     {
@@ -1884,13 +1915,17 @@ static bool db_post(char *verdict, size_t max)
             order_lost = true;
         else
             all_new = all_new && c == 'n';
+        all_old = all_old && c == 'o';
         dropped = dropped && (c == '-' || (may_stay && (c == 'n' || c == 'o')));
     }
     states[n] = '\0';
     snprintf(names, sizeof names, TAGCACHE_FILE_INDEX, tag_filename);
     const int names_are = db_is(names, DB_NAMES_SIZE, 30, -1);
-    const bool left = swap_file_size(TAGCACHE_FILE_JOURNAL) >= 0
-                      || swap_file_size(TAGCACHE_FILE_TEMP) >= 0;
+    const bool journal = swap_file_size(TAGCACHE_FILE_JOURNAL) >= 0;
+    const bool scan = swap_file_size(TAGCACHE_FILE_TEMP) >= 0;
+    if (!journal && scan && all_old && names_are > 0)
+        return snprintf(verdict, max, "old"), true;
+    const bool left = journal || scan;
     if (!left && all_new && names_are > 0)
         return snprintf(verdict, max, order_lost ? "new, no order" : "new"),
                true;
@@ -1901,6 +1936,57 @@ static bool db_post(char *verdict, size_t max)
     snprintf(verdict, max, "mixed %s, names %d%s", states, names_are,
              left ? ", journal or scan file left" : "");
     return false;
+}
+
+/* after the next boot's recovery */
+static bool db_post(char *verdict, size_t max)
+{
+    commit_recover();
+    return db_state(verdict, max);
+}
+
+/* Without cuts: commit()'s swap with each of its removes and renames failing
+   in turn, as for a read error. Then the next boot's recovery, which fails
+   again at its first if again, and the one after it. The database is the
+   new one or the old one, never dropped nor mixed. */
+static void db_fail_test(const char *img, bool again)
+{
+    char verdict[200], work[MAX_PATH];
+    int old = 0, new = 0, bad = 0, n = 0;
+    snprintf(work, sizeof work, "%s.fail", img);
+    for (int f = 0;; f++)
+    {
+        host_clone(img, work);
+        fs_mount(work);
+        db_commit_swap(f);
+        const int ops = fs_ops;
+        /* the next boot's, failing too, and the one after */
+        fail_op = again ? 0 : -1;
+        fs_ops = 0;
+        swap_pending = false;
+        commit_recover();
+        fail_op = -1;
+        swap_pending = false;
+        commit_recover();
+        const bool ok = db_state(verdict, sizeof verdict);
+        fs_unmount();
+        if (f >= ops)
+            break; /* none failed */
+        n++;
+        if (!ok || !strncmp(verdict, "dropped", 7))
+        {
+            bad++;
+            printf("  BAD: failure at %d: %s\n", f, verdict);
+        }
+        else if (!strcmp(verdict, "old"))
+            old++;
+        else
+            new++;
+    }
+    remove(work);
+    printf("db-fail%s: %s: %d failures, the database then the old one %d,"
+           " the new one %d, dropped or mixed %d\n", again ? "-again" : "",
+           bad || !n ? "BAD" : "ok", n, old, new, bad);
 }
 #endif /* HAVE_SWAP_WHOLE */
 
@@ -1980,6 +2066,7 @@ static const struct scenario
     { "db-swap",        db_swap_setup,  db_swap_action,  db_post },
     { "db-swap-boot",   db_swap_setup,  db_recover_action, db_post },
     { "db-swap-old",    db_old_setup,   db_recover_action, db_post },
+    { "db-swap-undo",   db_swap_setup,  db_undo_action,  db_post },
 #endif
 };
 
@@ -2598,6 +2685,13 @@ int main(int argc, char *argv[])
         host_clone(argv[2], argv[5]);
         host_apply(argv[3], argv[5], atol(argv[4]));
     }
+#ifdef HAVE_SWAP_WHOLE
+    else if (!strcmp(cmd, "dbfail") && argc == 3)
+    {
+        db_fail_test(argv[2], false);
+        db_fail_test(argv[2], true);
+    }
+#endif
     else if (!strcmp(cmd, "ls") && argc == 3)
     {
         fs_mount(argv[2]);

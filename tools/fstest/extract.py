@@ -42,7 +42,7 @@ def without_includes(path):
 
 TC_FUNCTIONS = ("write_journal", "swap_names", "swap_file_size", "swap_whole",
                 "remove_new_files", "commit_drop", "commit_swap",
-                "commit_undo", "commit_recover")
+                "commit_undo", "commit_swap_or_undo", "commit_recover")
 TC_STRUCTS = ("tagcache_header", "master_header", "commit_journal")
 TC_DEFINES = re.compile(r"#define (TAG_BIT|TAGCACHE_TAG_IN|TAGCACHE_NUMERIC_TAGS"
                         r"|TAGCACHE_IS_NUMERIC|TAGCACHE_SORTED_TAGS"
