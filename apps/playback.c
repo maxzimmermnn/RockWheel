@@ -3952,8 +3952,9 @@ static void audio_on_skip(void)
                                      &target) && target.audio_hid >= 0)
         {
             char path[MAX_PATH];
-            const struct mp3entry *id3 = valid_mp3entry(bufgetid3(target.id3_hid));
+            /* the peek first: it can yield, and the id3 on the buffer move */
             const char *now = playlist_peek(0, path, sizeof(path));
+            const struct mp3entry *id3 = valid_mp3entry(bufgetid3(target.id3_hid));
             other = !id3 || !now || !same_file_path(id3->path, now);
         }
     }
