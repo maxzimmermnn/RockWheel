@@ -1153,6 +1153,14 @@ static inline void power_thread_step(void)
      * likely always be spinning in USB mode) or charging.
      */
     if (!storage_disk_is_active() || usb_inserted()
+#if defined(HAVE_RW_ATA_FLASH_KEEPS_POWER) && !defined(SIMULATOR)
+            /* flash keeps its power while the screen is lit, so it counts
+               as active all that time: with the backlight always on the
+               battery was never sampled, nor warned of or shut down on.
+               It draws too little to drag the voltage down as a disk's
+               spin-up does */
+            || ata_disk_isssd()
+#endif
 #if CONFIG_CHARGING >= CHARGING_MONITOR
             || charger_input_state == CHARGER
 #endif
