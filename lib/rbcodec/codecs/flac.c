@@ -524,6 +524,12 @@ static bool flac_seek(FLACContext* fc, uint32_t target_sample) {
                 if(frame_sync(fc))
                     got_a_frame = true;
             }
+            if(!got_a_frame && needs_seek && pos > (off_t)lower_bound) {
+                /* no frame starts between pos and the end of the data
+                   (inside the last frame): the one sought starts before */
+                approx_bytes_per_frame *= 2;
+                continue;
+            }
             if(!got_a_frame) {
                 ci->seek_buffer(orig_pos);
                 return false;
