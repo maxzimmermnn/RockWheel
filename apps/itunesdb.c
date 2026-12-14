@@ -5671,6 +5671,10 @@ struct cover_entry {
    without it was turned down by an older firmware, as all were, and is made
    again once. */
 #define SONG_PROG_TRIED  0x20
+/* its picture given up, as two makings one after another were cut short in
+   its decode, by a crash or a hang: so is every song's of the same bytes
+   (given_up[]), across makings too */
+#define SONG_GIVEN_UP    0x10
 
 struct songs_header {
     uint32_t magic;
@@ -9257,6 +9261,38 @@ static bool songs_images_changed;
 static uint64_t songs_prev;
 static uint32_t songs_prev_mtime, songs_prev_tries;
 static bool songs_prev_given_up;
+/* The pictures given up, by their sums and sizes, as the songs' file has
+   them (SONG_GIVEN_UP) and as given up since: a song of the same bytes, as
+   an album's songs have, is given up undecoded. Else each decode of them
+   took the one making mark there is, the song given up before was decoded
+   again at the next boot, and an album of one picture crashed every boot. */
+#define GIVEN_UP_KEPT 16
+static struct {
+    uint32_t crc, adler, size;
+} given_up[GIVEN_UP_KEPT];
+static int given_up_count, given_up_next;
+
+static bool picture_given_up(uint32_t crc, uint32_t adler, uint32_t size)
+{
+    for (int i = 0; size && i < given_up_count; i++)
+    {
+        if (given_up[i].size == size && given_up[i].crc == crc
+            && given_up[i].adler == adler)
+            return true;
+    }
+    return false;
+}
+
+static void picture_give_up(uint32_t crc, uint32_t adler, uint32_t size)
+{
+    if (!size || picture_given_up(crc, adler, size))
+        return;
+    given_up[given_up_next].crc = crc;
+    given_up[given_up_next].adler = adler;
+    given_up[given_up_next].size = size;
+    given_up_next = (given_up_next + 1) % GIVEN_UP_KEPT;
+    given_up_count = MIN(given_up_count + 1, GIVEN_UP_KEPT);
+}
 
 static struct cover_work *work_entries(void)
 {
@@ -9341,6 +9377,7 @@ static bool songs_work_load(int songs, uint32_t *top)
     songs_prev = 0;
     songs_prev_tries = 0;
     songs_prev_given_up = false;
+    given_up_count = given_up_next = 0;
     if (valid && h.making)
     {
         songs_prev = h.making;
@@ -9460,6 +9497,8 @@ static bool songs_work_load(int songs, uint32_t *top)
             song_records()[i].mtime = 0;
         else
             *top = MAX(*top, COVERS_SLOT_OF(r[i].word));
+        if (COVERS_FLAGS_OF(r[i].word) & SONG_GIVEN_UP)
+            picture_give_up(r[i].crc, r[i].adler, r[i].pic_size);
     }
     return true;
 }
@@ -10263,10 +10302,24 @@ int itunesdb_song_picture(const struct itunesdb_song_cover *song)
 {
     if (songs_handle <= 0 || work_handle <= 0)
         return 0;
-    if (songs_prev_given_up && song->path == songs_prev
-        && song->mtime == songs_prev_mtime)
+    /* its decode cut short twice, by a crash or a hang; or a picture of
+       the same bytes as one so, unless the computer's covers have it, which
+       is taken undecoded */
+    const bool by_path = songs_prev_given_up && song->path == songs_prev
+                         && song->mtime == songs_prev_mtime;
+    if (by_path
+        || (picture_given_up(song->crc, song->adler, song->pic_size)
+            && !inbox_has(song->pic_size, song->crc, song->adler)))
     {
-        song_record_put(song, COVERS_WORD(0, ITUNESDB_COVER_UNREADABLE, 0));
+        song_record_put(song, COVERS_WORD(0, ITUNESDB_COVER_UNREADABLE,
+                                          SONG_GIVEN_UP));
+        if (by_path)
+        {
+            picture_give_up(song->crc, song->adler, song->pic_size);
+            /* saved at once: the next decode takes the making mark that
+               gave it up, and one cut short then had it decoded again */
+            covers_decoded = COVERS_SAVE_PICTURES;
+        }
         covers_progress(false);
         return -1;
     }
@@ -12063,10 +12116,14 @@ int itunesdb_finder_large_picture(const struct itunesdb_finder_song *song,
     if (finder_handle <= 0 || work_handle <= 0)
         return 0;
     uint32_t frame_crc = 0;
-    /* a decode of it cut short twice, by a crash or a hang: none */
-    if (songs_prev_given_up && song->path == songs_prev
-        && song->mtime == songs_prev_mtime)
+    /* a decode of it cut short twice, by a crash or a hang, or of a
+       picture of the same bytes as one so: none */
+    const bool by_path = songs_prev_given_up && song->path == songs_prev
+                         && song->mtime == songs_prev_mtime;
+    if (by_path || picture_given_up(song->crc, song->adler, song->pic_size))
     {
+        if (by_path)
+            picture_give_up(song->crc, song->adler, song->pic_size);
         finder_frame_crc(art, &frame_crc);
         finder_record_put(song, art, frame_crc, 0);
         return -1;
