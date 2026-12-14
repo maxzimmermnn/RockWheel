@@ -1,0 +1,6 @@
+    { "base_420.jpg", { 40, 40 }, { 0xb14d41ffbab78e94ULL, 0xb14d41ffbab78e94ULL } },
+    { "base_300.jpg", { 300, 75 }, { 0xec8e9d9bd7466c83ULL, 0x9d59bf2a78dfc88aULL } },
+    { "prog_420.jpg", { 32, 32 }, { 0xf9ae8abf85901e82ULL, 0xf9ae8abf85901e82ULL } },
+    { "prog_300.jpg", { 150, 75 }, { 0x5ed64e916853c531ULL, 0xef72ac9b870a8bc3ULL } },
+    { "prog_444.jpg", { 45, 45 }, { 0x94dcf6050204efedULL, 0x94dcf6050204efedULL } },
+    { "prog_grey.jpg", { 32, 32 }, { 0x6507e06588bdb68cULL, 0x6507e06588bdb68cULL } },

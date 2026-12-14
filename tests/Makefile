@@ -15,6 +15,8 @@
 #   make -C tests check-covers   the prepared covers' sums and tables
 #   make -C tests check-noise    a cover or bytes that aren't one
 #                                (cover_noise.c)
+#   make -C tests check-jpeg     the JPEG decoder on damaged pictures and
+#                                valid ones (jpeg_load.c)
 #   make -C tests check-codecs   the codecs through warble
 #   make -C tests check-compilations
 #                                the parsers' compilation marks, through
@@ -98,19 +100,19 @@ LIB_OBJ := $(OBJ)/lib/check.o $(OBJ)/lib/stubs.o $(OBJ)/lib/simfs.o \
 	$(OBJ)/apps/file_write.o
 
 .PHONY: all check check-keys check-itunesdb check-covers check-noise \
-	check-codecs \
+	check-jpeg check-codecs \
 	check-wheel check-disk check-lines check-panic check-hang check-fw \
 	check-orders check-bar check-iap check-iap2 check-usblog \
 	check-usbfallback check-compilations clean
 all: $(BUILD)/test_keys $(BUILD)/test_itunesdb $(BUILD)/test_covers \
-	$(BUILD)/test_cover_noise \
+	$(BUILD)/test_cover_noise $(BUILD)/test_jpeg \
 	$(BUILD)/test_wheel $(BUILD)/test_panic_record $(BUILD)/test_hang \
 	$(BUILD)/test_fw $(BUILD)/test_orders $(BUILD)/test_skin_ratio \
 	$(BUILD)/test_iap $(BUILD)/test_iap2 $(BUILD)/test_iap2_copy \
 	$(BUILD)/test_usb_acclog $(BUILD)/test_usb_fallback
 
-check: check-keys check-itunesdb check-covers check-noise check-wheel \
-	check-codecs \
+check: check-keys check-itunesdb check-covers check-noise check-jpeg \
+	check-wheel check-codecs \
 	check-compilations check-disk check-lines check-panic check-hang \
 	check-fw check-orders check-bar check-iap check-iap2 check-usblog \
 	check-usbfallback
@@ -136,6 +138,11 @@ $(OBJ)/covers/%.o: $(TESTS)/covers/%.c
 	@$(HOST_CC) $(CFLAGS) -MMD -c $< -o $@
 
 $(OBJ)/noise/%.o: $(TESTS)/noise/%.c
+	@mkdir -p $(dir $@)
+	@echo CC $(subst $(ROOT)/,,$<)
+	@$(HOST_CC) $(CFLAGS) -MMD -c $< -o $@
+
+$(OBJ)/jpeg/%.o: $(TESTS)/jpeg/%.c
 	@mkdir -p $(dir $@)
 	@echo CC $(subst $(ROOT)/,,$<)
 	@$(HOST_CC) $(CFLAGS) -MMD -c $< -o $@
@@ -187,6 +194,25 @@ $(BUILD)/test_cover_noise: $(OBJ)/noise/test_cover_noise.o \
 
 check-noise: $(BUILD)/test_cover_noise
 	@$(BUILD)/test_cover_noise
+
+# The JPEG decoder: jpeg_load.c with its file calls, the resizer and the rest
+# in jpeg_stubs.c. plugin.h, which it includes, wants headers the build
+# generates: empty ones in jpeg/include. Built as the iPod's compiler builds
+# it: char unsigned, signed overflow wrapping (-fno-strict-overflow), and so
+# the shifts of negative values the decoder does are left alone. HUFF_EXTEND(r,
+# 0) shifts by -1 for every DC difference of 0, in every JPEG; the result is
+# masked to 0, and ARM's register shift gives the same (review/fuzz/Makefile).
+$(OBJ)/apps/recorder/jpeg_load.o $(OBJ)/jpeg/test_jpeg.o: \
+	CFLAGS += -I$(TESTS)/jpeg/include -funsigned-char -fwrapv \
+	-fno-sanitize=shift-base,shift-exponent
+$(OBJ)/jpeg/test_jpeg.o: $(TESTS)/jpeg/valid.h
+$(BUILD)/test_jpeg: $(OBJ)/jpeg/test_jpeg.o $(OBJ)/jpeg/jpeg_stubs.o \
+		$(OBJ)/apps/recorder/jpeg_load.o $(OBJ)/lib/check.o
+	@echo LD $(notdir $@)
+	@$(HOST_CC) $(LDFLAGS) -o $@ $^
+
+check-jpeg: $(BUILD)/test_jpeg
+	@$(BUILD)/test_jpeg $(TESTS)/jpeg/files
 
 # The crash record: panic_record.c, which the panic and the boot's reader use
 $(BUILD)/test_panic_record: $(OBJ)/panic/test_panic_record.o \
