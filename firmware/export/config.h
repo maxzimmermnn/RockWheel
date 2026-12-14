@@ -1403,6 +1403,14 @@ Lyre prototype 1 */
 //#define USB_HAS_INTERRUPT -- seems to be broken
 #endif /* CONFIG_USBOTG */
 
+/* The driver implements usb_drv_reset_endpoint(): one endpoint's pending
+ * transfer dropped without a completion, its STALL and data toggle kept.
+ * isp1583.c has one too, but it sets the endpoint up again, and RockWheel's
+ * mass storage reset has not been checked with it. */
+#if (CONFIG_USBOTG == USBOTG_ARC) || (CONFIG_USBOTG == USBOTG_DESIGNWARE)
+#define USB_HAS_RESET_ENDPOINT
+#endif
+
 #if CONFIG_USBOTG == USBOTG_ARC
 /* refilled on every SOF; 6 ms ahead is plenty, and small enough for the
  * iAP audio packets to live in IRAM */
