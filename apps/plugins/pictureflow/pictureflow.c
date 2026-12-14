@@ -303,6 +303,23 @@ typedef fb_data pix_t;
 
 #define SLIDE_CACHE_SIZE 64 /* probably more than can be loaded */
 
+/* Each cover read with a copy of half its width beside it, two columns
+   averaged into one, which the columns of a turned cover take where the
+   screen's columns are more than this many of the cover's apart: there
+   every screen column took one of two or three cover columns, the others
+   skipped, and which as the cover moved by less than a pixel, so its
+   details flickered at the sides while the covers slowed down */
+#if defined(HAVE_RW_PF_SIDE_MIP) && LCD_DEPTH == 16 \
+    && LCD_PIXELFORMAT == RGB565 && !defined(USEGSLIB)
+#define PF_SIDE_MIP
+#define PF_MIP_FROM (PFREAL_ONE * 3 / 2)
+#define MIP_PARAM , bool mip
+#define MIP_ARG(m) , (m)
+#else
+#define MIP_PARAM
+#define MIP_ARG(m)
+#endif
+
 #define MAX_SLIDES_COUNT 10
 
 #define THREAD_STACK_SIZE (DEFAULT_STACK_SIZE * 8)
@@ -456,6 +473,9 @@ struct slide_cache {
     int hid;        /* handle ID of the cached slide */
     short next; /* "next" slide, with LRU last */
     short prev; /* "previous" slide */
+#ifdef PF_SIDE_MIP
+    bool mip;   /* its half-width copy after its pixels (cover_mip()) */
+#endif
 };
 
 struct album_data {
@@ -3849,6 +3869,39 @@ static int read_pfraw(char* filename, int prio)
 #define COVER_NO_ROOM (-2)
 #define COVER_UNSHOWN (-3) /* its picture isn't shown (itunesdb.h's reasons) */
 
+#ifdef PF_SIDE_MIP
+/* the room a cover's half-width copy takes after its pixels */
+#define MIP_PIXELS(w, h) ((((w) + 1) / 2) * (h))
+/* if the cover read last has it (load_and_prepare_surface()) */
+static bool cover_mip_made;
+
+/* The cover's half-width copy, after its pixels: its columns (as a slide
+   keeps them, a column after another) two by two averaged, the last alone
+   if they're odd. A channel each, rounded down, of RGB565. */
+static void cover_mip(struct dim *slide)
+{
+    const int w = slide->width, h = slide->height;
+    const pix_t *src = (const pix_t *)(slide + 1);
+    pix_t *mip = (pix_t *)(slide + 1) + w * h;
+    for (int c = 0; c < w; c += 2)
+    {
+        const pix_t *a = &src[c * h];
+        if (c + 1 == w)
+        {
+            rb->memcpy(mip, a, h * sizeof(pix_t));
+            break;
+        }
+        const pix_t *b = a + h;
+        for (int r = 0; r < h; r++)
+            mip[r] = (a[r] & b[r]) + (((a[r] ^ b[r]) & 0xf7de) >> 1);
+        mip += h;
+    }
+    cover_mip_made = true;
+}
+#else
+#define MIP_PIXELS(w, h) 0
+#endif
+
 /**
   The slide of the cover Finder made: the one made after the sync, read
   as it is shown, or else made of the cover here. No file of it is kept by
@@ -3893,7 +3946,9 @@ static int read_ipod_cover(const int slide_index, const int prio)
         do {
             hid = rb->buflib_alloc(&buf_ctx, sizeof(struct dim)
                   + sizeof(pix_t) * ITUNESDB_SLIDE_SIZE * ITUNESDB_SLIDE_SIZE
-                  + ITUNESDB_SLIDE_ROOM);
+                  + ITUNESDB_SLIDE_ROOM
+                  + sizeof(pix_t) * MIP_PIXELS(ITUNESDB_SLIDE_SIZE,
+                                               ITUNESDB_SLIDE_SIZE));
         } while (hid < 0 && free_slide_prio(prio));
         if (hid < 0)
             return COVER_NO_ROOM;
@@ -3904,6 +3959,10 @@ static int read_ipod_cover(const int slide_index, const int prio)
         {
             slide->width = w;
             slide->height = h;
+#ifdef PF_SIDE_MIP
+            /* after the w * h pixels: past them the room was the read's */
+            cover_mip(slide);
+#endif
             return hid;
         }
         rb->buflib_free(&buf_ctx, hid);
@@ -3924,7 +3983,8 @@ static int read_ipod_cover(const int slide_index, const int prio)
         || bm.width > DISPLAY_WIDTH || bm.height > DISPLAY_HEIGHT)
         return -1;
 
-    size_t pixels = sizeof(pix_t) * bm.width * bm.height;
+    size_t pixels = sizeof(pix_t) * (bm.width * bm.height
+                                     + MIP_PIXELS(bm.width, bm.height));
     do {
         hid = rb->buflib_alloc(&buf_ctx, sizeof(struct dim) + pixels);
     } while (hid < 0 && free_slide_prio(prio));
@@ -3938,6 +3998,9 @@ static int read_ipod_cover(const int slide_index, const int prio)
     turn_rows((const fb_data *)bm.data,
               (pix_t *)(sizeof(struct dim) + (char *)slide),
               bm.width, bm.height);
+#ifdef PF_SIDE_MIP
+    cover_mip(slide);
+#endif
     return hid;
 }
 #endif /* ITUNESDB_HAVE_ART */
@@ -3951,6 +4014,9 @@ static inline bool load_and_prepare_surface(const int slide_index,
                                             const int prio)
 {
     int hid = -1;
+#ifdef PF_SIDE_MIP
+    cover_mip_made = false;
+#endif
 #ifdef ITUNESDB_HAVE_ART
     /* the slides Updating Library made, of Finder's covers and of the songs
        outside its folder: no file of the plugin's own any more, as older
@@ -3988,6 +4054,11 @@ static inline bool load_and_prepare_surface(const int slide_index,
         return false;
 
     pf_sldcache.cache[cache_index].hid = hid;
+#ifdef PF_SIDE_MIP
+    /* not the shared slides', the empty one's or the "?"'s, read without */
+    pf_sldcache.cache[cache_index].mip = cover_mip_made
+        && hid != empty_slide_hid && hid != unshown_slide_hid;
+#endif
 
     if ( cache_index < SLIDE_CACHE_SIZE ) {
         pf_sldcache.cache[cache_index].index = slide_index;
@@ -4160,8 +4231,16 @@ static inline struct dim *get_slide(const int hid)
 /**
  Return the requested surface
 */
+#ifdef PF_SIDE_MIP
+/* and whether it has its half-width copy (cover_mip()) */
+static inline struct dim *surface_mip(const int slide_index, bool *mip)
+#else
 static inline struct dim *surface(const int slide_index)
+#endif
 {
+#ifdef PF_SIDE_MIP
+    *mip = false;
+#endif
     if (slide_index < 0)
         return 0;
     if (slide_index >= number_of_slides)
@@ -4174,6 +4253,9 @@ static inline struct dim *surface(const int slide_index)
             if (pf_sldcache.cache[i].index == slide_index) {
                 if (is_initial_slide && slide_index == center_index)
                     is_initial_slide = false;
+#ifdef PF_SIDE_MIP
+                *mip = pf_sldcache.cache[i].mip;
+#endif
                 return get_slide(pf_sldcache.cache[i].hid);
             }
             i = pf_sldcache.cache[i].next;
@@ -4185,6 +4267,14 @@ static inline struct dim *surface(const int slide_index)
     else
         return get_slide(empty_slide_hid);
 }
+
+#ifdef PF_SIDE_MIP
+static inline struct dim *surface(const int slide_index)
+{
+    bool mip;
+    return surface_mip(slide_index, &mip);
+}
+#endif
 
 /**
  adjust slides so that they are in "steady state" position
@@ -4329,6 +4419,9 @@ static inline pix_t fade_color(pix_t c, unsigned a)
 /* a slide as it is drawn in this frame */
 struct slide_cols {
     const pix_t *src;
+#ifdef PF_SIDE_MIP
+    const pix_t *mip;   /* its half-width copy, or NULL */
+#endif
     int sw, sh;
     int alpha;
     bool flat;          /* faces the camera at its depth: xs steps by one */
@@ -4439,6 +4532,9 @@ static void add_picture(const struct slide_data *slide, const struct dim *bmp,
 
     struct slide_cols *s = &slide_cols[slide_cols_count];
     s->src = (const pix_t*)(sizeof(struct dim) + (const char *)bmp);
+#ifdef PF_SIDE_MIP
+    s->mip = NULL;
+#endif
     s->sw = bmp->width;
     s->sh = bmp->height;
     s->alpha = alpha;
@@ -4511,16 +4607,29 @@ static void add_picture(const struct slide_data *slide, const struct dim *bmp,
  */
 static void add_slide(struct slide_data *slide, const int alpha)
 {
+#ifdef PF_SIDE_MIP
+    bool mip;
+    const struct dim *bmp = surface_mip(slide->slide_index, &mip);
+    if (!bmp)
+        return;
+    const int n = slide_cols_count;
+    add_picture(slide, bmp, alpha, DISPLAY_OFFS, true);
+    /* a cover's, the columns turned away taking it (render_slide_columns()) */
+    if (mip && slide_cols_count > n)
+        slide_cols[n].mip = (const pix_t *)(bmp + 1)
+                            + bmp->width * bmp->height;
+#else
     const struct dim *bmp = surface(slide->slide_index);
     if (bmp)
         add_picture(slide, bmp, alpha, DISPLAY_OFFS, true);
+#endif
 }
 
 /**
   One column of a slide, beyond the rows filled there already
  */
 static void render_column(const struct slide_cols *s, PFreal xs, pix_t *col,
-                          short *up, short *down)
+                          short *up, short *down MIP_PARAM)
 {
     const int sh = s->sh;
     const int alpha = s->alpha;
@@ -4531,7 +4640,11 @@ static void render_column(const struct slide_cols *s, PFreal xs, pix_t *col,
     if (dy <= 0)
         return; /* the loops below would never end */
 
+#ifdef PF_SIDE_MIP
+    const pix_t *ptr = mip ? &s->mip[(column >> 1) * sh] : &s->src[column * sh];
+#else
     const pix_t *ptr = &s->src[column * sh];
+#endif
 
     /* from the horizon up */
     int p = (sh-1-s->offs) * PFREAL_ONE;
@@ -4682,6 +4795,27 @@ static void render_slide_columns(const struct slide_cols *s, struct strip *st,
         xs = x == s->xi ? s->xs : fdiv(xsnum, xsden);
     }
 
+#ifdef PF_SIDE_MIP
+    for (; x < x1; x++) {
+        PFreal xs_next;
+        if (s->flat)
+            xs_next = xs + PFREAL_ONE;
+        else
+        {
+            xsnum += s->xsnumi;
+            xsden += s->xsdeni;
+            xs_next = fdiv(xsnum, xsden);
+        }
+        /* By how far the cover's columns are apart on the screen here, the
+           next column's: past the cover's last, as add_picture() found its
+           end, or the screen's, it is where the cover's plane goes on,
+           before it would turn away at infinity. */
+        const bool mip = s->mip && xs_next - xs > PF_MIP_FROM;
+        render_column(s, xs, STRIP_COLUMN(st, x0, x),
+                      &st->filled_up[x - x0], &st->filled_down[x - x0], mip);
+        xs = xs_next;
+    }
+#else
     for (; x < x1; x++) {
         render_column(s, xs, STRIP_COLUMN(st, x0, x),
                       &st->filled_up[x - x0], &st->filled_down[x - x0]);
@@ -4695,6 +4829,7 @@ static void render_slide_columns(const struct slide_cols *s, struct strip *st,
             xs = fdiv(xsnum, xsden);
         }
     }
+#endif
 }
 
 #if LCD_STRIDEFORMAT != VERTICAL_STRIDE
@@ -4940,6 +5075,7 @@ static void show_next_slide(void)
         target = ahead;
     }
 }
+
 
 
 /**

@@ -344,6 +344,12 @@
    column blended into the background (apps/plugins/pictureflow) */
 #define HAVE_RW_PF_EDGE_AA
 
+/* Cover Flow's covers read with a half-width copy as well, which a turned
+   cover's columns take where the screen squeezes the cover's together: its
+   details no longer flicker at the sides as the covers slow down. Half as
+   much room again for each cover (apps/plugins/pictureflow) */
+#define HAVE_RW_PF_SIDE_MIP
+
 /* start with a logo on black, the way the stock firmware starts, instead of
    the Rockbox logo and version; where the Video has it, on the same screen */
 #define STOCK_BOOT_LOGO
