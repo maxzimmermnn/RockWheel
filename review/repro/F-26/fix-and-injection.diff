@@ -1,0 +1,72 @@
+diff --git a/apps/itunesdb.c b/apps/itunesdb.c
+index 754cd0aabd..d2877607f2 100644
+--- a/apps/itunesdb.c
++++ b/apps/itunesdb.c
+@@ -10263,10 +10263,23 @@ int itunesdb_song_picture(const struct itunesdb_song_cover *song)
+ {
+     if (songs_handle <= 0 || work_handle <= 0)
+         return 0;
+-    if (songs_prev_given_up && song->path == songs_prev
+-        && song->mtime == songs_prev_mtime)
++    static uint32_t gu_crc, gu_adler, gu_size; /* F-26 fix sketch */
++    const bool by_path = songs_prev_given_up && song->path == songs_prev
++                         && song->mtime == songs_prev_mtime;
++    const bool by_sums = gu_size && song->pic_size == gu_size
++                         && song->crc == gu_crc && song->adler == gu_adler;
++    if (by_path || by_sums)
+     {
++        if (by_path && song->pic_size)
++        {
++            gu_crc = song->crc;
++            gu_adler = song->adler;
++            gu_size = song->pic_size;
++        }
+         song_record_put(song, COVERS_WORD(0, ITUNESDB_COVER_UNREADABLE, 0));
++        /* saved now: the next decode may crash too, and the making
++           mark it writes forgets this song */
++        covers_decoded = COVERS_SAVE_PICTURES;
+         covers_progress(false);
+         return -1;
+     }
+diff --git a/apps/plugins/pictureflow/pictureflow.c b/apps/plugins/pictureflow/pictureflow.c
+index 6863f56877..58351a7e7b 100644
+--- a/apps/plugins/pictureflow/pictureflow.c
++++ b/apps/plugins/pictureflow/pictureflow.c
+@@ -9421,7 +9421,17 @@ static int song_picture(struct itunesdb_song_cover *song, const char *file,
+ #endif
+     covers_time.sum_ticks += *rb->current_tick - t;
+     covers_time.sums++;
+-    if (rb->itunesdb_song_picture(song))
++    const int f26 = rb->itunesdb_song_picture(song);
++    if (f26 < 0)
++    {
++        int lf = rb->open("/f26.log", O_WRONLY | O_CREAT | O_APPEND, 0666);
++        if (lf >= 0)
++        {
++            rb->fdprintf(lf, "given up %s\n", file);
++            rb->close(lf);
++        }
++    }
++    if (f26)
+     {
+         covers_time.known++;
+         return 1;
+@@ -9448,6 +9458,18 @@ static int song_picture(struct itunesdb_song_cover *song, const char *file,
+     /* said first, so that a picture which crashes the decoder or hangs it
+        is given up rather than tried at every boot */
+     rb->itunesdb_song_making(song);
++    /* F-26 repro: a decoder crash for the test picture of 17592 bytes */
++    {
++        int lf = rb->open("/f26.log", O_WRONLY | O_CREAT | O_APPEND, 0666);
++        if (lf >= 0)
++        {
++            rb->fdprintf(lf, "decode %s size %lu%s\n", file,
++                         (unsigned long)size, size == 17592 ? " CRASH" : "");
++            rb->close(lf);
++        }
++        if (size == 17592)
++            *(volatile int *)0 = 0;
++    }
+     struct bitmap bm = { .width = ITUNESDB_LARGE_SIDE,
+                          .height = ITUNESDB_LARGE_SIDE, .data = buf };
+     const int format = FORMAT_NATIVE | FORMAT_RESIZE | FORMAT_KEEP_ASPECT;

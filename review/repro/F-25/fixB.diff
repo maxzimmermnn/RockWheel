@@ -1,0 +1,10 @@
+--- /Users/maxzimmermann/Documents/rockwheel-classic/RockWheel/apps/recorder/jpeg_load.c	2026-12-08 23:33:30
++++ apps/recorder/jpeg_load.c (fix B)	2026-12-14 17:45:08
+@@ -2462,6 +2462,7 @@
+                 done |= have;
+         }
+         else if (quarter && p_jpeg->scan_ah == 0 && (have & need & done)
++              && p_jpeg->scan_ns == 1 /* T.81 G.1.1.1.1: AC scans have one */
+               && p_jpeg->scan_ss <= COEF_LAST(p_jpeg, p_jpeg->scan_ci[0])
+               && p_jpeg->scanheader[p_jpeg->scan_ci[0]].AC_select <= 1)
+             decode_scan(p_jpeg); /* AC first pass, one component */

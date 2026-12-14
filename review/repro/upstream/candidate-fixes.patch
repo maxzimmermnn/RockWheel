@@ -1,0 +1,491 @@
+diff --git a/apps/debug_menu.c b/apps/debug_menu.c
+index 6efcbed120..1b2cb2cc73 100644
+--- a/apps/debug_menu.c
++++ b/apps/debug_menu.c
+@@ -2046,7 +2046,11 @@ static bool dbg_tagcache_info(void)
+     /* info.timeout = TIMEOUT_NOBLOCK; */
+     info.timeout = 1;
+     tagcache_screensync_enable(true);
+-    return simplelist_show_list(&info);
++    /* SELECT and USB leave the list without ACTION_STD_CANCEL; left on,
++     * screensync makes the next scan wait for this screen forever. */
++    bool ret = simplelist_show_list(&info);
++    tagcache_screensync_enable(false);
++    return ret;
+ }
+ #endif
+ 
+diff --git a/apps/playlist.c b/apps/playlist.c
+index ba84892e93..ab2920ee23 100644
+--- a/apps/playlist.c
++++ b/apps/playlist.c
+@@ -1493,6 +1493,11 @@ static int add_track_to_playlist_unlocked(struct playlist_info* playlist,
+             int playlist_end = playlist->first_index > 0 ?
+                                playlist->first_index : playlist->amount;
+ 
++            /* Tracks may have gone since last_shuffled_start was set, such
++               as a queued track removed when it finished playing */
++            if (playlist->last_shuffled_start > playlist_end)
++                playlist->last_shuffled_start = playlist_end;
++
+             int newpos = playlist->last_shuffled_start +
+                 rand() % (playlist_end - playlist->last_shuffled_start + 1);
+ 
+diff --git a/firmware/common/dircache.c b/firmware/common/dircache.c
+index 991731dce2..e7cf992514 100644
+--- a/firmware/common/dircache.c
++++ b/firmware/common/dircache.c
+@@ -782,7 +782,10 @@ static int alloc_name(size_t size)
+ 
+         while (1)
+         {
+-            if ((size_t)(bufend - p) >= size && (p = memchr(p, 0xff, end - p)))
++            /* p can pass end after a failed fit; the fit is checked against
++               the buffer end since a gap may run on past the wrap point */
++            if (p < end && (p = memchr(p, 0xff, end - p)) &&
++                (size_t)(bufend - p) >= size)
+             {
+                 /* found a sentinel; see if there are enough in a row */
+                 unsigned char *q = p + size - 1;
+diff --git a/firmware/common/disk.c b/firmware/common/disk.c
+index 358535b72d..d6dbc95aa6 100644
+--- a/firmware/common/disk.c
++++ b/firmware/common/disk.c
+@@ -197,13 +197,16 @@ bool disk_init(IF_MD_NONVOID(int drive))
+ 
+     bool init = false;
+ 
++    /* For each drive, start at a different position */
++    struct partinfo *pinfo = &part[IF_MD_DRV(drive)*MAX_PARTITIONS_PER_DRIVE];
++    memset(pinfo, 0, sizeof(*pinfo)*MAX_PARTITIONS_PER_DRIVE);
++#ifdef MAX_VIRT_SECTOR_SIZE
++    disk_sector_multiplier[IF_MD_DRV(drive)] = 1;
++#endif
++
+     /* check that the boot sector is initialized */
+     if (BYTES2INT16(sector, 510) == 0xaa55)
+     {
+-        /* For each drive, start at a different position, in order not to
+-           destroy the first entry of drive 0. That one is needed to calculate
+-           config sector position. */
+-        struct partinfo *pinfo = &part[IF_MD_DRV(drive)*MAX_PARTITIONS_PER_DRIVE];
+ 	uint8_t is_gpt = 0;
+ 
+         disk_writer_lock();
+@@ -256,7 +259,10 @@ bool disk_init(IF_MD_NONVOID(int drive))
+ #endif
+ 
+             for (unsigned int i = 0 ; i < (sizeof(try_gpt) / sizeof(try_gpt[0])) ; i++) {
+-                storage_read_sectors(IF_MD(drive,) try_gpt[i], 1, sector);
++                if (storage_read_sectors(IF_MD(drive,) try_gpt[i], 1, sector)) {
++                    disk_writer_unlock();
++                    goto done;
++                }
+                 part_lba = BYTES2INT64(ptr, 0);
+                 if (part_lba == 0x5452415020494645ULL) {
+                     part_entries = 1;
+@@ -293,17 +299,29 @@ bool disk_init(IF_MD_NONVOID(int drive))
+ 	    part_entries = BYTES2INT32(ptr, 80);
+ 	    part_entry_size = BYTES2INT32(ptr, 84);
+ 
++#ifdef DEFAULT_VIRT_SECTOR_SIZE
++            part_lba *= disk_sector_multiplier[IF_MD_DRV(drive)];
++#endif
++
+ 	    int part = 0;
+ reload:
+-	    storage_read_sectors(IF_MD(drive,) part_lba, 1, sector);
++	    if (storage_read_sectors(IF_MD(drive,) part_lba, 1, sector)) {
++                disk_writer_unlock();
++                goto done;
++            }
+             uint8_t *pptr = ptr;
+             while (part < MAX_PARTITIONS_PER_DRIVE && part_entries) {
+                 if (pptr - ptr >= LOG_SECTOR_SIZE(drive)) {
++#ifdef DEFAULT_VIRT_SECTOR_SIZE
++                    part_lba+=disk_sector_multiplier[IF_MD_DRV(drive)];
++#else
+                     part_lba++;
++#endif
+                     goto reload;
+                 }
+ 
+-		/* Parse GPT entry.  We only care about the "General Data" type, ie:
++
++                /* Parse GPT entry.  We only care about the "General Data" type, ie:
+ 		     EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+                      LE32     LE16 LE16 BE16 BE16
+                 */
+@@ -374,6 +392,7 @@ reload:
+         DEBUGF("Bad boot sector signature\n");
+     }
+ 
++done:
+     dc_release_buffer(sector);
+     return init;
+ }
+@@ -411,9 +430,6 @@ int disk_mount(int drive)
+     }
+ 
+     struct partinfo *pinfo = &part[IF_MD_DRV(drive)*MAX_PARTITIONS_PER_DRIVE];
+-#ifdef MAX_VIRT_SECTOR_SIZE
+-    disk_sector_multiplier[IF_MD_DRV(drive)] = 1;
+-#endif
+ 
+     /* try "superfloppy" mode */
+     DEBUGF("Trying to mount sector 0.\n");
+diff --git a/firmware/drivers/usb-designware.c b/firmware/drivers/usb-designware.c
+index 91fe056d7d..b24f46717f 100644
+--- a/firmware/drivers/usb-designware.c
++++ b/firmware/drivers/usb-designware.c
+@@ -374,6 +374,11 @@ static void usb_dw_flush_fifo(uint32_t fflsh, int fnum)
+     udelay(1);  /* Wait 3 PHY cycles */
+ }
+ 
++/* How long, in microseconds, to wait for the core to report that a NAK
++ * or endpoint disable has taken effect before giving up. Linux's dwc2
++ * driver allows 100 us for each of these waits. */
++#define USB_DW_NAK_TIMEOUT_US 100
++
+ /* These are the conditions that must be met so that the application can
+  * disable an endpoint avoiding race conditions:
+  *
+@@ -394,7 +399,7 @@ static void usb_dw_disable_ep(int epnum, enum usb_dw_epdir epdir)
+ 
+     if (DWC_EPCTL(epnum, epdir) & EPENA)
+     {
+-        int tmo = 50;
++        int tmo = USB_DW_NAK_TIMEOUT_US;
+         DWC_EPCTL(epnum, epdir) |= EPDIS;
+         while (DWC_EPCTL(epnum, epdir) & EPDIS)
+         {
+@@ -413,7 +418,7 @@ static void usb_dw_gonak_effective(bool enable)
+             DWC_DCTL |= SGONAK;
+ 
+         /* Wait for global IN NAK effective */
+-        int tmo = 50;
++        int tmo = USB_DW_NAK_TIMEOUT_US;
+         while (~DWC_GINTSTS & GOUTNAKEFF)
+         {
+             if (!tmo--) panicf("%s: failed!", __func__);
+@@ -441,7 +446,7 @@ static void usb_dw_set_innak_effective(int epnum)
+          * endpoint is disabled by the core (or it was already disabled)
+          * then INEPNE is never raised.
+          */
+-        int tmo = 50;
++        int tmo = USB_DW_NAK_TIMEOUT_US;
+         DWC_DIEPCTL(epnum) |= SNAK;
+         while ((DWC_DIEPCTL(epnum) & EPENA) && !(DWC_DIEPINT(epnum) & INEPNE))
+         {
+@@ -460,7 +465,7 @@ static void usb_dw_ginak_effective(bool enable)
+             DWC_DCTL |= SGINAK;
+ 
+         /* Wait for global IN NAK effective */
+-        int tmo = 50;
++        int tmo = USB_DW_NAK_TIMEOUT_US;
+         while (~DWC_GINTSTS & GINAKEFF)
+         {
+             if (!tmo--) panicf("%s: failed!", __func__);
+@@ -775,6 +780,8 @@ static void usb_dw_epstart(int epnum, enum usb_dw_epdir epdir,
+ static int usb_dw_transfer(int epnum, enum usb_dw_epdir epdir,
+                            void* buf, uint32_t size)
+ {
++    if (epnum < 0 || epnum >= USB_NUM_ENDPOINTS || (size && !buf))
++        return -1;
+     struct usb_dw_ep* dw_ep = usb_dw_get_ep(epnum, epdir);
+ 
+     if (!dw_ep->active)
+@@ -1389,6 +1396,22 @@ void usb_drv_stall(int endpoint, bool stall, bool in)
+     usb_dw_target_enable_irq();
+ }
+ 
++/* Drop the transfer still primed on one endpoint without completing it,
++ * keeping its halt and data toggle: usb_storage calls this before it primes
++ * EP_OUT for a new CBW after a bulk-only reset abandoned a data stage. The
++ * endpoint must be disabled first, as the core does not restart a transfer
++ * when an enabled endpoint is reprogrammed. */
++void usb_drv_reset_endpoint(int endpoint, bool send)
++{
++    int epnum = EP_NUM(endpoint);
++    enum usb_dw_epdir epdir = send ? USB_DW_EPDIR_IN : USB_DW_EPDIR_OUT;
++
++    usb_dw_target_disable_irq();
++    if (usb_dw_get_ep(epnum, epdir)->busy)
++        usb_dw_flush_endpoint(epnum, epdir);
++    usb_dw_target_enable_irq();
++}
++
+ int usb_drv_port_speed(void)
+ {
+     return ((DWC_DSTS & 0x6) == 0);
+@@ -1492,9 +1515,8 @@ void usb_drv_ep_init(const struct usb_drv_ep_alloc_ctx* ctx, int ep)
+ 
+     usb_dw_target_disable_irq();
+     usb_dw_configure_ep(ctx, epnum, epdir, type, mps);
+-    usb_dw_target_enable_irq();
+-
+     dw_ep->active = true;
++    usb_dw_target_enable_irq();
+ }
+ 
+ void usb_drv_ep_deinit(const struct usb_drv_ep_alloc_ctx* ctx, int ep)
+@@ -1505,13 +1527,14 @@ void usb_drv_ep_deinit(const struct usb_drv_ep_alloc_ctx* ctx, int ep)
+ 
+     usb_dw_target_disable_irq();
+     usb_dw_unconfigure_ep(EP_NUM(ep), epdir);
+-    usb_dw_target_enable_irq();
+-
+     dw_ep->active = false;
++    usb_dw_target_enable_irq();
+ }
+ 
+ int usb_drv_recv_nonblocking(int endpoint, void* ptr, int length)
+ {
++    if (length < 0)
++        return -1;
+     int rc;
+ 
+     usb_dw_target_disable_irq();
+@@ -1522,6 +1545,8 @@ int usb_drv_recv_nonblocking(int endpoint, void* ptr, int length)
+ 
+ int usb_drv_send_nonblocking(int endpoint, void *ptr, int length)
+ {
++    if (length < 0)
++        return -1;
+     int rc;
+ 
+     usb_dw_target_disable_irq();
+diff --git a/firmware/target/arm/ipod/button-clickwheel.c b/firmware/target/arm/ipod/button-clickwheel.c
+index 8369711d99..ef93feeab0 100644
+--- a/firmware/target/arm/ipod/button-clickwheel.c
++++ b/firmware/target/arm/ipod/button-clickwheel.c
+@@ -235,6 +235,9 @@ static inline int ipod_4g_button_read(void)
+                                       wheel_data_make(ev.steps, ev.stage));
+             }
+         }
++#ifdef CPU_PP
++        /* Recovery uses PortalPlayer registers; other targets drop
++         * unknown packets without accessing them. */
+         else if ((status & 0x800000ff) != 0x8000003a &&
+                  status != 0xFFFFFFFF)
+         {
+@@ -243,6 +246,7 @@ static inline int ipod_4g_button_read(void)
+             outl(inl(0x7000c104) | 0x04000000, 0x7000c104);
+             outl(inl(0x7000c100) | 0x60000000, 0x7000c100);
+         }
++#endif
+ #if CONFIG_CPU==S5L8701 || CONFIG_CPU==S5L8702 || CONFIG_CPU==S5L8720
+         else if ((status & 0x8000FFFF) == 0x8000023A)
+         {
+diff --git a/firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c b/firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c
+index ac68862ec2..6061cfba67 100644
+--- a/firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c
++++ b/firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c
+@@ -1086,7 +1086,12 @@ void ata_spindown(int seconds)
+ #endif
+ }
+ 
+-static void ata_flush_cache(void)
++/* Allow more than the usual 1s for the drive to finish writing back its
++ * cache. A flush that still times out is reported, and ata_sleepnow()
++ * then keeps the drive powered and retries later. */
++#define ATA_FLUSH_TIMEOUT 3000000
++
++static int ata_flush_cache(void)
+ {
+     uint8_t cmd;
+ 
+@@ -1095,12 +1100,12 @@ static void ata_flush_cache(void)
+     if (ceata) {
+         memset(ceata_taskfile, 0, 16);
+         ceata_taskfile[0xf] = CMD_FLUSH_CACHE_EXT;  /* CE-ATA only supports EXT */
+-        ceata_wait_idle();
+-        ceata_write_multiple_register(0, ceata_taskfile, 16);
+-        ceata_wait_idle();
++        PASS_RC(ceata_wait_idle(), 2, 0);
++        PASS_RC(ceata_write_multiple_register(0, ceata_taskfile, 16), 2, 1);
++        PASS_RC(ceata_wait_idle(), 2, 2);
+     } else {
+         if (!canflush) {
+-            return;
++            return 0;
+         } else if (ata_lba48 && identify_info[83] & BIT(13)) {
+             cmd = CMD_FLUSH_CACHE_EXT; /* Flag, optional, ATA-6 and up, for use with LBA48 devices. Mandatory for CE-ATA */
+         } else if (identify_info[83] & BIT(12)) {
+@@ -1110,31 +1115,50 @@ static void ata_flush_cache(void)
+         } else {
+             /* If neither command is supported then don't issue it. */
+             canflush = 0;
+-            return;
++            return 0;
+         }
+ 
+-        ata_wait_for_rdy(1000000);
++        PASS_RC(ata_wait_for_rdy(ATA_FLUSH_TIMEOUT), 2, 3);
+         ata_write_cbr(&ATA_PIO_DVR, 0);
+         ata_write_cbr(&ATA_PIO_CSD, cmd);
+-        ata_wait_for_rdy(1000000);
++        PASS_RC(ata_wait_for_rdy(ATA_FLUSH_TIMEOUT), 2, 4);
+     }
++
++    return 0;
+ }
+ 
+ int ata_flush(void)
+ {
+-    if (ata_powered) {
+-        mutex_lock(&ata_mutex);
+-        ata_flush_cache();
+-        mutex_unlock(&ata_mutex);
+-    }
+-    return 0;
++    int rc = 0;
++
++    /* Check the power state under the lock: ata_sleepnow() may power the
++     * drive down while we wait for it. */
++    mutex_lock(&ata_mutex);
++    if (ata_powered)
++        rc = ata_flush_cache();
++    mutex_unlock(&ata_mutex);
++    return rc;
+ }
+ 
+ void ata_sleepnow(void)
+ {
+     mutex_lock(&ata_mutex);
+ 
+-    ata_flush_cache();
++    if (!ata_powered) {
++        mutex_unlock(&ata_mutex);
++        return;
++    }
++
++    /* Cutting power while the drive still holds unwritten data in its
++     * cache corrupts the filesystem. If the flush fails or times out,
++     * keep the drive powered and try again after another idle period.
++     */
++    if (ata_flush_cache()) {
++        logf("ata FLUSH failed, not powering down");
++        ata_set_active();
++        mutex_unlock(&ata_mutex);
++        return;
++    }
+ 
+     if (ceata || ata_disk_can_sleep()) {
+         logf("ata SLEEP %ld", current_tick);
+@@ -1148,10 +1172,13 @@ void ata_sleepnow(void)
+             sleep(HZ);
+             PWRCON(0) |= (1 << 9);
+         } else {
+-            ata_wait_for_rdy(1000000);
+-            ata_write_cbr(&ATA_PIO_DVR, 0);
+-            ata_write_cbr(&ATA_PIO_CSD, CMD_STANDBY_IMMEDIATE);
+-            ata_wait_for_rdy(1000000);
++            /* STANDBY IMMEDIATE writes back any cached data as well, so
++             * give it the same time as a flush. */
++            if (ata_wait_for_rdy(ATA_FLUSH_TIMEOUT) == 0) {
++                ata_write_cbr(&ATA_PIO_DVR, 0);
++                ata_write_cbr(&ATA_PIO_CSD, CMD_STANDBY_IMMEDIATE);
++                ata_wait_for_rdy(ATA_FLUSH_TIMEOUT);
++            }
+             sleep(HZ / 30);
+             ATA_CONTROL = 0;
+             while (!(ATA_CONTROL & BIT(1)))
+diff --git a/firmware/target/arm/s5l8702/lcd-s5l8702.c b/firmware/target/arm/s5l8702/lcd-s5l8702.c
+index 24e05af2c5..61750edaa5 100644
+--- a/firmware/target/arm/s5l8702/lcd-s5l8702.c
++++ b/firmware/target/arm/s5l8702/lcd-s5l8702.c
+@@ -652,6 +652,14 @@ static void lcd_powersave(void)
+ {
+     mutex_lock(&lcd_mutex);
+ 
++    /* Shutdown can follow automatic LCD sleep. Its clock is already
++     * gated, so do not poll the controller or send another sleep sequence. */
++    if (!lcd_ispowered)
++    {
++        mutex_unlock(&lcd_mutex);
++        return;
++    }
++
+     displaylcd_wait_dma();
+                                    // XXX: Do not change modes while data is being sent
+     s5l_lcd_set_command_mode();
+diff --git a/firmware/target/arm/s5l8702/pcm-s5l8702.c b/firmware/target/arm/s5l8702/pcm-s5l8702.c
+index 57ad20f7c4..8acf43cd04 100644
+--- a/firmware/target/arm/s5l8702/pcm-s5l8702.c
++++ b/firmware/target/arm/s5l8702/pcm-s5l8702.c
+@@ -124,6 +124,11 @@ static void dma_play_callback(void *cb_data)
+         return; /* dblbuf callback entered, nothing to do */
+ 
+     const void *dataptr = cb_data;
++    /* Report STARTED only for a buffer fetched here. The first buffer
++     * comes from sink_dma_start(), whose caller has already prepared the
++     * next one; a STARTED for it makes the mixer refill the buffer that
++     * was just queued. */
++    bool fetched = !pcm_remaining;
+ 
+     if (!pcm_remaining)
+         if (!pcm_play_dma_complete_callback(
+@@ -150,7 +155,8 @@ static void dma_play_callback(void *cb_data)
+     play_queue_dma(dblbuf[active_dblbuf], lastsize, NULL);
+     active_dblbuf ^= 1;
+ 
+-    pcm_play_dma_status_callback(PCM_DMAST_STARTED);
++    if (fetched)
++        pcm_play_dma_status_callback(PCM_DMAST_STARTED);
+ }
+ 
+ static void sink_dma_stop(void)
+diff --git a/lib/rbcodec/codecs/flac.c b/lib/rbcodec/codecs/flac.c
+index e27e8d4c5a..45011af82e 100644
+--- a/lib/rbcodec/codecs/flac.c
++++ b/lib/rbcodec/codecs/flac.c
+@@ -436,6 +436,11 @@ static bool flac_seek(FLACContext* fc, uint32_t target_sample) {
+     unsigned this_block_size = fc->blocksize;
+     bool needs_seek = true, first_seek = true;
+ 
++    /* A seek to the end asks for the sample after the last one, which no
++       frame holds: go to the last sample, so the track plays out */
++    if(fc->totalsamples > 0 && target_sample >= fc->totalsamples)
++        target_sample = fc->totalsamples - 1;
++
+     /* We are just guessing here. */
+     if(fc->max_framesize > 0)
+         approx_bytes_per_frame = (fc->max_framesize + fc->min_framesize)/2 + 1;
+@@ -478,6 +483,7 @@ static bool flac_seek(FLACContext* fc, uint32_t target_sample) {
+         /* Check if bounds are still ok. */
+         if(lower_bound_sample >= upper_bound_sample ||
+            lower_bound > upper_bound) {
++            ci->seek_buffer(orig_pos);
+             return false;
+         }
+ 
+diff --git a/firmware/export/config.h b/firmware/export/config.h
+index faeb7ac838..76d1af9132 100644
+--- a/firmware/export/config.h
++++ b/firmware/export/config.h
+@@ -1403,6 +1403,11 @@ Lyre prototype 1 */
+ //#define USB_HAS_INTERRUPT -- seems to be broken
+ #endif /* CONFIG_USBOTG */
+ 
++/* The driver implements usb_drv_reset_endpoint() */
++#if (CONFIG_USBOTG == USBOTG_ARC) || (CONFIG_USBOTG == USBOTG_DESIGNWARE)
++#define USB_HAS_RESET_ENDPOINT
++#endif
++
+ #if CONFIG_USBOTG == USBOTG_ARC
+ /* refilled on every SOF; 6 ms ahead is plenty, and small enough for the
+  * iAP audio packets to live in IRAM */
+diff --git a/firmware/usbstack/usb_storage.c b/firmware/usbstack/usb_storage.c
+index 482e79fe58..6e9d08ef93 100644
+--- a/firmware/usbstack/usb_storage.c
++++ b/firmware/usbstack/usb_storage.c
+@@ -1045,7 +1045,7 @@ static bool usb_storage_control_request(struct usb_ctrlrequest* req, uint8_t* re
+ 
+         case USB_BULK_RESET_REQUEST:
+             logf("ums: bulk reset");
+-#if CONFIG_USBOTG == USBOTG_ARC
++#ifdef USB_HAS_RESET_ENDPOINT
+             /* BOT 3.1: ready for the next CBW. The host gave up on the
+              * command: the blocks it was sending or being sent and a CSW it
+              * hasn't taken are dropped, else the next CBW comes into a write

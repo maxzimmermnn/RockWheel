@@ -1,0 +1,12 @@
+--- /Users/maxzimmermann/Documents/rockwheel-classic/RockWheel/apps/recorder/jpeg_load.c	2026-12-08 23:33:30
++++ apps/recorder/jpeg_load.c (fix A)	2026-12-14 17:45:08
+@@ -1363,8 +1363,7 @@
+                     p_jpeg->scanheader[ci].AC_select = c & 0x0F;
+                     marker_size -= 2;
+                     if (p_jpeg->scanheader[ci].DC_select > 1
+-                     || (!p_jpeg->progressive
+-                      && p_jpeg->scanheader[ci].AC_select > 1))
++                     || p_jpeg->scanheader[ci].AC_select > 1)
+                     {
+                         return (-5); /* Huffman table index out of range */
+                     }

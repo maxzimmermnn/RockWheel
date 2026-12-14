@@ -1,0 +1,1 @@
+SD-03: put ../sd-jpeg-ac-select/ac_select.jpg and ../sd-jpeg-sof-after-scan/prog_sof_after_scan.jpg as front covers into two FLACs of a new album (metaflac --import-picture-from="3|image/jpeg||64x48x24|<jpg>"), boot the ASan sim (build-review-sd-asan) six times: the Updating Library crash cycles A, A, B, A, A, B and never gives both up.
