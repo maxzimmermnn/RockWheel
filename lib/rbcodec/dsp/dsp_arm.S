@@ -583,7 +583,7 @@ pga_process:
  * cycles of a filter on an ARM7TDMI, and is 46 of a shelf here and 31 of a
  * peak (the iPod Video, 2026).
  */
-#if defined(CPU_PP)
+#if defined(CPU_PP) || defined(CPU_S5L87XX)
     .section    .icode,"ax",%progbits
 #else
     .section    .text, "ax",%progbits
@@ -832,8 +832,14 @@ filter_process:
  * The same samples as the C version, which this runs in about 60% of the time
  * as its state stays in registers. d goes on by 2 samples at a time and count
  * can't be 0.
+ *
+ * IRAM on the S5L87xx, whose core IRAM has the room; PP502x's has not.
  */
+#if defined(CPU_S5L87XX)
+    .section    .icode,"ax",%progbits
+#else
     .section    .text, "ax",%progbits
+#endif
     .global sample_output_dither_channel
     .type   sample_output_dither_channel, %function
 sample_output_dither_channel:

@@ -35,6 +35,15 @@
 #define IBSS_ATTR_FLAC_XXLARGE_IRAM
 #endif
 
+/* Code that goes to IRAM only where the codec's IRAM window has room for it
+   beyond what ICODE_ATTR_FLAC takes: the S5L87xx's window is 80 KB or more
+   and FLAC leaves about 8 KB of it, where PP502x's has under 100 bytes. */
+#if defined(CPU_S5L87XX)
+#define ICODE_ATTR_FLAC_LARGE_IRAM ICODE_ATTR
+#else
+#define ICODE_ATTR_FLAC_LARGE_IRAM
+#endif
+
 #if (ARCH == ARCH_M68K) || defined(CPU_PP) || defined(CPU_TCC780X) || (MEMORYSIZE <= 2)
 #define MAX_BLOCKSIZE 4608
 #else

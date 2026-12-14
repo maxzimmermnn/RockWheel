@@ -20,6 +20,14 @@
 
 #include "config.h"
 
+/* The S5L87xx's codec IRAM window (80 KB or more) has room for the Rice
+   decoder and the decorrelators after everything else FLAC keeps there;
+   PP502x's has none. */
+#if defined(CPU_S5L87XX)
+#define FLAC_RICE_IRAM
+#define FLAC_DECORRELATE_IRAM
+#endif
+
     .syntax unified
 
 /* The following is an assembler optimised version of the LPC filtering
@@ -1083,7 +1091,7 @@ flac_lpc_32_arm_narrow:
 
 /* This lives in DRAM by default: the PP502x codec IRAM window has no room
    for it, and a dense loop like this one is cache-resident in any case (§8).
-   Define FLAC_RICE_IRAM to move it, once there is room. */
+   FLAC_RICE_IRAM, defined above where there is room, moves it. */
 #if defined(USE_IRAM) && defined(FLAC_RICE_IRAM)
     .section .icode,"ax",%progbits
 #else
@@ -1262,7 +1270,8 @@ flac_rice_decode_arm:
    instruction per pair.  Four pairs go per pass, through ldm and stm, and a
    scalar loop takes the rest of a block that is not a multiple of four.
 
-   Dense enough to stay cache-resident, so it lives in DRAM (§8). */
+   Dense enough to stay cache-resident, so it lives in DRAM (§8) unless
+   FLAC_DECORRELATE_IRAM, defined above where there is room, moves it. */
 
 /* One pair, in place: \a is channel 0 and \b channel 1 on entry.  Mid/side
    leaves left in \b and right in \a; every other mode leaves left in \a. */
@@ -1329,7 +1338,11 @@ flac_rice_decode_arm:
     ldmpc   regs=r4-r11
 .endm
 
+#if defined(USE_IRAM) && defined(FLAC_DECORRELATE_IRAM)
+    .section .icode,"ax",%progbits
+#else
     .section .text.flac_decorrelate,"ax",%progbits
+#endif
     DECORR_FN flac_decorrelate_indep_arm, indep
     DECORR_FN flac_decorrelate_ls_arm, ls
     DECORR_FN flac_decorrelate_rs_arm, rs
