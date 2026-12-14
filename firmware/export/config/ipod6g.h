@@ -378,4 +378,9 @@
    the clock, the markers, the rows, the scaler and the other threads in the
    decoder's yields (apps/recorder/resize.c, jpeg_load.c) */
 #define HAVE_RW_COVER_DECODE_TIMES
+
+/* the JPEG decoder and the scaler yield once 4 ms have passed since their
+   last yield, not after every MCU and every row: about 660 yields for a
+   300x300 cover (apps/recorder/resize.c) */
+#define HAVE_RW_IMAGE_YIELD_GAP
 #endif /* !BOOTLOADER */

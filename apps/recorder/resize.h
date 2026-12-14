@@ -107,6 +107,23 @@ struct rowset;
 
 extern const struct custom_format format_native;
 
+#if defined(HAVE_RW_COVER_DECODE_TIMES) || defined(HAVE_RW_IMAGE_YIELD_GAP)
+/* microseconds, wrapping; the simulator's in ticks */
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE) && defined(USEC_TIMER)
+#define IMG_USEC() ((unsigned long)USEC_TIMER)
+#elif defined(PLUGIN)
+#define IMG_USEC() ((unsigned long)*rb->current_tick * (1000000 / HZ))
+#else
+#define IMG_USEC() ((unsigned long)current_tick * (1000000 / HZ))
+#endif
+
+/* the decoders' and the scaler's yield(): timed, and only once
+   IMG_YIELD_GAP us have passed since the last */
+void img_yield(void);
+#else
+#define img_yield() yield()
+#endif
+
 #ifdef HAVE_RW_COVER_DECODE_TIMES
 /* Where the time of the last clip_jpeg_fd() went, set by it and by
    resize_on_load(), for the covers' lines in health.log. Cover Flow, whose
@@ -126,14 +143,6 @@ struct img_times
 };
 extern struct img_times img_times;
 
-/* microseconds, wrapping; the simulator's in ticks */
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE) && defined(USEC_TIMER)
-#define IMG_USEC() ((unsigned long)USEC_TIMER)
-#elif defined(PLUGIN)
-#define IMG_USEC() ((unsigned long)*rb->current_tick * (1000000 / HZ))
-#else
-#define IMG_USEC() ((unsigned long)current_tick * (1000000 / HZ))
-#endif
 #if !(CONFIG_PLATFORM & PLATFORM_NATIVE)
 #define IMG_CPU_HZ() 0L
 #elif defined(PLUGIN)
@@ -141,12 +150,7 @@ extern struct img_times img_times;
 #else
 #define IMG_CPU_HZ() cpu_frequency
 #endif
-
-/* the decoders' and the scaler's yield(), timed */
-void img_yield(void);
-#else
-#define img_yield() yield()
-#endif
+#endif /* HAVE_RW_COVER_DECODE_TIMES */
 
 int recalc_dimension(struct dim *dst, struct dim *src);
 

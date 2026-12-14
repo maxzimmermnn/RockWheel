@@ -152,14 +152,41 @@ int recalc_dimension(struct dim *dst, struct dim *src)
 
 #ifdef HAVE_RW_COVER_DECODE_TIMES
 struct img_times img_times;
+#endif
+
+#if defined(HAVE_RW_COVER_DECODE_TIMES) || defined(HAVE_RW_IMAGE_YIELD_GAP)
+#ifdef HAVE_RW_IMAGE_YIELD_GAP
+/* The decoder yielded after every MCU and the scaler after every row, 660
+   times for a 300x300 cover to 240x240: each thread ready then ran before
+   the decode went on, every 0.3 ms of a 200 ms decode. Every 4 ms still
+   lets playback's threads run long before their buffers empty, and a UI
+   thread waiting on a decode in another (Cover Flow's slides, album art)
+   gets the CPU within 4 ms and an MCU, a fraction of a frame. */
+#define IMG_YIELD_GAP 4000
+static unsigned long img_yielded; /* IMG_USEC() as the last yield ended */
+#endif
 
 void img_yield(void)
 {
+#ifdef HAVE_RW_IMAGE_YIELD_GAP
+    if (IMG_USEC() - img_yielded < IMG_YIELD_GAP)
+        return;
+#endif
+#ifdef HAVE_RW_COVER_DECODE_TIMES
     const unsigned long t = IMG_USEC();
     yield();
     img_times.others += IMG_USEC() - t;
     img_times.yields++;
+#else
+    yield();
+#endif
+#ifdef HAVE_RW_IMAGE_YIELD_GAP
+    img_yielded = IMG_USEC();
+#endif
 }
+#endif
+
+#ifdef HAVE_RW_COVER_DECODE_TIMES
 
 /* the decoder's store_part and its args, for timed_store_part() */
 struct timed_part
