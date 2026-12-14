@@ -81,15 +81,22 @@ static inline unsigned int data_level(int quarter_secs)
    the EQ took a third of each of the frames, which came half as often. What it
    decodes as they go, below that, and for LIGHT_AFTER more, it decodes lighter
    (dsp_set_light): an animation step by step, a click at a time, keeps to one
-   way of decoding. */
-static long hold_until, light_until;
+   way of decoding. Light only with HAVE_RW_DECODE_LIGHT_FOR_UI (the PP iPods):
+   a faster CPU has the time for the EQ and dither, which went audibly off
+   some seconds into a scroll. */
+static long hold_until;
 #define HOLD_DATA           data_level(12)
+#ifdef HAVE_RW_DECODE_LIGHT_FOR_UI
+static long light_until;
 #define LIGHT_AFTER         (HZ*3/4)
+#endif
 
 void pcmbuf_hold_for_ui(long ticks)
 {
     hold_until = current_tick + ticks;
+#ifdef HAVE_RW_DECODE_LIGHT_FOR_UI
     light_until = hold_until + (ticks ? LIGHT_AFTER : 0);
+#endif
 }
 
 #if MEMORYSIZE > 2
@@ -513,9 +520,13 @@ static size_t hold_floor(void)
 
 bool pcmbuf_decode_light(void)
 {
+#ifdef HAVE_RW_DECODE_LIGHT_FOR_UI
     return TIME_BEFORE(current_tick, light_until)
            && mixer_channel_status(PCM_MIXER_CHAN_PLAYBACK) != CHANNEL_STOPPED
            && pcmbuf_unplayed_bytes() <= hold_floor();
+#else
+    return false;
+#endif
 }
 
 /* Request space in the buffer for writing output samples */

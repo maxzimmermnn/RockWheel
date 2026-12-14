@@ -288,6 +288,11 @@
    the pane, where a language has them (root_menu.c) */
 #define HAVE_RW_PANE_SHORT_NAMES
 
+/* while the UI animates (Cover Flow), the codec decodes what it must
+   without the EQ and dither (pcmbuf_decode_light(), dsp_set_light()):
+   the CPU has no time for them then */
+#define HAVE_RW_DECODE_LIGHT_FOR_UI
+
 /* define this if the device has larger sectors when accessed via USB */
 #define MAX_VIRT_SECTOR_SIZE 2048
 

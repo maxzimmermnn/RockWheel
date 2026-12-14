@@ -279,6 +279,11 @@
    Playlist Size up to as many (settings_list.c) */
 #define HAVE_RW_LARGE_LIBRARY
 
+/* while the UI animates (Cover Flow), the codec decodes what it must
+   without the EQ and dither (pcmbuf_decode_light(), dsp_set_light()):
+   the CPU has no time for them then */
+#define HAVE_RW_DECODE_LIGHT_FOR_UI
+
 #define BOOTFILE_EXT "ipod"
 #define BOOTFILE "rockbox." BOOTFILE_EXT
 
