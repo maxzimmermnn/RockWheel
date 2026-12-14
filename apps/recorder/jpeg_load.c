@@ -2451,7 +2451,8 @@ static void decode_scan(struct jpeg *p_jpeg)
    the end of the image, or of the file if the DC of each has arrived. */
 static int decode_prog_scans(struct jpeg *p_jpeg, int need)
 {
-    bool quarter = p_jpeg->progressive == PROG_COEFS;
+    const unsigned char mode = p_jpeg->progressive;
+    bool quarter = mode == PROG_COEFS;
     int done = 0; /* components whose DC first pass is decoded */
     while (true)
     {
@@ -2474,6 +2475,11 @@ static int decode_prog_scans(struct jpeg *p_jpeg, int need)
         if (!quarter && (done & need) == need)
             return 0;
         status = process_markers(p_jpeg); /* skips to the next scan */
+        /* a second SOF (one JPEG; then another, glued to it) rewrote the
+           frame the buffers and the store were set up for, and sets the
+           mode back even where it then fails */
+        if (p_jpeg->progressive != mode)
+            return -16;
         if (status < 0 || (status & EOI_SEEN))
             return quarter && (done & need) == need ? 0
                  : status < 0 ? status : -7;
