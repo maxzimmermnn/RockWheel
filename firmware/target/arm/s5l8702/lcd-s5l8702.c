@@ -154,11 +154,33 @@ static struct dmac_tsk lcd_dma_tskbuf[LCD_DMA_TSKBUF_SZ];
 static struct dmac_lli volatile \
             lcd_dma_llibuf[LCD_DMA_LLIBUF_SZ] CACHEALIGN_ATTR;
 
+#ifndef BOOTLOADER
+/* A frame takes 24-48 ms on the bus (HClk 108/54 MHz). Rather than spin in
+   yield() for it, the thread that waits sleeps on this semaphore, which the
+   DMA's completion interrupt releases, and the core can idle (wfi) or run
+   the codec meanwhile. Up to 1, as one transfer is in flight at a time. */
+#define LCD_DMA_SEMAPHORE
+static struct semaphore lcd_dma_done;
+
+/* in the DMAC0 interrupt, after the task is counted done: the channel no
+   longer reads as running when the waiter wakes */
+static void lcd_dma_callback(void *cb_data) ICODE_ATTR;
+static void lcd_dma_callback(void *cb_data)
+{
+    (void)cb_data;
+    semaphore_release(&lcd_dma_done);
+}
+#endif
+
 static struct dmac_ch lcd_dma_ch =
 {
     .dmac = &s5l8702_dmac0,
     .prio = DMAC_CH_PRIO(4),
+#ifdef LCD_DMA_SEMAPHORE
+    .cb_fn = lcd_dma_callback,
+#else
     .cb_fn = NULL,
+#endif
 
     .tskbuf = lcd_dma_tskbuf,
     .tskbuf_mask = LCD_DMA_TSKBUF_SZ - 1,
@@ -393,14 +415,40 @@ static void displaylcd_dma(int pixels)
 {
     s5l_lcd_set_frame_mode();
     commit_dcache();
+#ifdef LCD_DMA_SEMAPHORE
+    /* The previous transfer is done (every caller waited for it), and its
+       interrupt released the semaphore before the channel read as idle.
+       Drop that count if nobody slept on it (a polled wait, or an update
+       nobody waited for), so the next wait sleeps until this transfer. */
+    semaphore_wait(&lcd_dma_done, TIMEOUT_NOBLOCK);
+#endif
     dmac_ch_queue(&lcd_dma_ch, lcd_dblbuf,
             (void*)S5L8702_DADDR_PERI_LCD_WR, pixels*2, NULL);
 }
 
-// TODO: wait if there is a DMA transfer in progress
-static void displaylcd_wait_dma(void) ICODE_ATTR;
-static void displaylcd_wait_dma(void)
+/* Wait for the transfer in flight, if any. Callers hold lcd_mutex, so there
+   is one waiter at a time. The thread sleeps on the completion only when it
+   may (may_sleep false on the LCD sleep and shutdown paths), with interrupts
+   on and in thread mode. Everything else polls as before: the panic screen
+   (interrupts off), an ISR, and anything before main() enables interrupts
+   after kernel_init(). dmac_ch_running() stays the truth: a release that
+   comes before the wait is kept by the semaphore, a stale one costs one more
+   turn of the loop, and a timeout falls back to the old polling. */
+static void displaylcd_wait_dma(bool may_sleep) ICODE_ATTR;
+static void displaylcd_wait_dma(bool may_sleep)
 {
+#ifdef LCD_DMA_SEMAPHORE
+    if (may_sleep && irq_enabled() && is_thread_context())
+    {
+        while (dmac_ch_running(&lcd_dma_ch))
+        {
+            if (semaphore_wait(&lcd_dma_done, HZ/10) == OBJ_WAIT_TIMEDOUT)
+                break;
+        }
+    }
+#else
+    (void)may_sleep;
+#endif
     while (dmac_ch_running(&lcd_dma_ch))
         yield();
 }
@@ -512,7 +560,7 @@ void lcd_update_rect(int x, int y, int width, int height)
         //      the LCD_CONFIG = xxx may still be blocked by the while(status == ok),
         //      since it does not check the same status bit as when writing command/data
 
-        displaylcd_wait_dma();
+        displaylcd_wait_dma(true);
 
         displaylcd_setup(x, y, width, height);
 
@@ -584,7 +632,7 @@ void lcd_blit_yuv(unsigned char * const src[3],
     mutex_lock(&lcd_mutex);
     if (lcd_ispowered)
     {
-        displaylcd_wait_dma();
+        displaylcd_wait_dma(true);
 
 #if defined(HAVE_COMPOSITE_VIDEO_OUT) && !defined(BOOTLOADER)
         /* MPEG playback already supplies planar YUV420. Send those planes
@@ -660,7 +708,7 @@ static void lcd_powersave(void)
         return;
     }
 
-    displaylcd_wait_dma();
+    displaylcd_wait_dma(false); /* polled: sleep, shutdown */
                                    // XXX: Do not change modes while data is being sent
     s5l_lcd_set_command_mode();
     lcd_run_seq(lcd_info->seq_sleep);
@@ -709,7 +757,7 @@ void lcd_awake(void)
     lcd_waking = false;
 #endif
 
-    displaylcd_wait_dma();      //      we should really do sleep_out + lcd_update + display_on,
+    displaylcd_wait_dma(true);  //      we should really do sleep_out + lcd_update + display_on,
                                 //      we can put a command in the sequence to do it
 
     mutex_unlock(&lcd_mutex);
@@ -731,6 +779,10 @@ void lcd_read_display_id(int mpuiface, uint8_t *lcd_id)
 void lcd_init_device(void)
 {
     mutex_init(&lcd_mutex);
+#ifdef LCD_DMA_SEMAPHORE
+    /* before the first transfer can complete and release it */
+    semaphore_init(&lcd_dma_done, 1, 0);
+#endif
 
     lcd_target_enable_clocks(true);
 #if defined(IPOD_6G) || defined(IPOD_NANO3G)
