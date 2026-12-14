@@ -373,4 +373,9 @@
    with a picture of the same size and quick key, takes its sums unread
    (apps/plugins/pictureflow): each song's picture was read whole */
 #define HAVE_RW_COVER_QUICK_SUMS
+
+/* where a picture's decode spends its time, in health.log's covers lines:
+   the clock, the markers, the rows, the scaler and the other threads in the
+   decoder's yields (apps/recorder/resize.c, jpeg_load.c) */
+#define HAVE_RW_COVER_DECODE_TIMES
 #endif /* !BOOTLOADER */

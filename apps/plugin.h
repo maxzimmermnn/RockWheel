@@ -1206,6 +1206,11 @@ struct plugin_api {
     /* a line of the health log, kept in memory until USB or the sleep
        (health_log.h): from the CPU's threads */
     void (*health_note)(const char *fmt, ...) ATTRIBUTE_PRINTF(1, 2);
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+    /* where the last picture clip_jpeg_fd() decoded spent its time
+       (resize.h) */
+    struct img_times *img_times;
+#endif
 #ifdef HAVE_CODEC_COP
     /* the loaded codec's run on the second core, hosted by the caller with
        api (codec_cop.h), as test_codec compares it with the run on the CPU */

@@ -9452,8 +9452,15 @@ static int song_picture(struct itunesdb_song_cover *song, const char *file,
                          .height = ITUNESDB_LARGE_SIDE, .data = buf };
     const int format = FORMAT_NATIVE | FORMAT_RESIZE | FORMAT_KEEP_ASPECT;
     t = *rb->current_tick;
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+    rb->memset(rb->img_times, 0, sizeof(*rb->img_times)); /* none: a BMP */
+    const unsigned long usec = IMG_USEC();
+#endif
     const int got = aa ? read_embedded_jpeg(file, aa, &bm, buf_size, format, NULL)
                        : read_image_file(file, &bm, buf_size, format, NULL);
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+    const unsigned long took = IMG_USEC() - usec;
+#endif
     t = *rb->current_tick - t;
     covers_time.decode_ticks += t;
     covers_time.decode_most = MAX(covers_time.decode_most, t);
@@ -9461,9 +9468,27 @@ static int song_picture(struct itunesdb_song_cover *song, const char *file,
     if (covers_time.noted < COVERS_NOTED)
     {
         covers_time.noted++;
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+        /* the file's: opening it, its seek and close, what the decoder
+           does before and after its parts */
+        const struct img_times *it = rb->img_times;
+        const unsigned long parts = it->head + it->rows + it->scale
+                                    + it->others;
+        rb->health_note("covers: a picture of %lu KB, %s, decoded in %lu ms%s"
+                        "; at %ld MHz (rows %ld), file %lu, markers %lu, "
+                        "rows %lu, scaler %lu, other threads %lu ms in %u "
+                        "yields", (unsigned long)(size / 1024),
+                        aa ? "embedded" : "a file", took / 1000,
+                        got > 0 ? "" : ", not shown", it->cpu_hz / 1000000,
+                        it->cpu_hz_low / 1000000,
+                        (took > parts ? took - parts : 0) / 1000,
+                        it->head / 1000, it->rows / 1000, it->scale / 1000,
+                        it->others / 1000, it->yields);
+#else
         rb->health_note("covers: a picture of %lu KB, %s, decoded in %ld ms%s",
                         (unsigned long)(size / 1024), aa ? "embedded" : "a file",
                         t * 1000 / HZ, got > 0 ? "" : ", not shown");
+#endif
     }
     if (got <= 0)
     {

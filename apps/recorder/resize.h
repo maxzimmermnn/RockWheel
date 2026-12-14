@@ -107,6 +107,47 @@ struct rowset;
 
 extern const struct custom_format format_native;
 
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+/* Where the time of the last clip_jpeg_fd() went, set by it and by
+   resize_on_load(), for the covers' lines in health.log. Cover Flow, whose
+   decoder is the core's (rb->clip_jpeg_fd), reads the core's through
+   rb->img_times; a plugin that links pluginlib's copy has its own. A decode
+   by another thread in the meantime (album art for playback) adds to it. */
+struct img_times
+{
+    long cpu_hz;          /* the clock as it started */
+    long cpu_hz_low;      /* the lowest as the rows were decoded */
+    unsigned long start;  /* IMG_USEC() as it started */
+    unsigned long head;   /* us: markers, tables, progressive scans */
+    unsigned long rows;   /* us: rows decoded, yields left out */
+    unsigned long scale;  /* us: the scaler, yields left out */
+    unsigned long others; /* us: other threads, in the decoder's yields */
+    unsigned int yields;
+};
+extern struct img_times img_times;
+
+/* microseconds, wrapping; the simulator's in ticks */
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE) && defined(USEC_TIMER)
+#define IMG_USEC() ((unsigned long)USEC_TIMER)
+#elif defined(PLUGIN)
+#define IMG_USEC() ((unsigned long)*rb->current_tick * (1000000 / HZ))
+#else
+#define IMG_USEC() ((unsigned long)current_tick * (1000000 / HZ))
+#endif
+#if !(CONFIG_PLATFORM & PLATFORM_NATIVE)
+#define IMG_CPU_HZ() 0L
+#elif defined(PLUGIN)
+#define IMG_CPU_HZ() (*rb->cpu_frequency)
+#else
+#define IMG_CPU_HZ() cpu_frequency
+#endif
+
+/* the decoders' and the scaler's yield(), timed */
+void img_yield(void);
+#else
+#define img_yield() yield()
+#endif
+
 int recalc_dimension(struct dim *dst, struct dim *src);
 
 int resize_on_load(struct bitmap *bm, bool dither,

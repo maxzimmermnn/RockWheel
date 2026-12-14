@@ -150,6 +150,39 @@ int recalc_dimension(struct dim *dst, struct dim *src)
     )
 #endif
 
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+struct img_times img_times;
+
+void img_yield(void)
+{
+    const unsigned long t = IMG_USEC();
+    yield();
+    img_times.others += IMG_USEC() - t;
+    img_times.yields++;
+}
+
+/* the decoder's store_part and its args, for timed_store_part() */
+struct timed_part
+{
+    struct img_part *(*store_part)(void *args);
+    void *args;
+};
+
+/* the decoder's store_part, its time the rows' */
+static struct img_part *timed_store_part(void *args)
+{
+    const struct timed_part *timed = args;
+    const unsigned long others = img_times.others;
+    const unsigned long t = IMG_USEC();
+    struct img_part *part = timed->store_part(timed->args);
+    img_times.rows += IMG_USEC() - t - (img_times.others - others);
+    const long hz = IMG_CPU_HZ();
+    if (hz < img_times.cpu_hz_low)
+        img_times.cpu_hz_low = hz;
+    return part;
+}
+#endif
+
 /* horizontal area average scaler */
 static bool scale_h_area(void *out_line_ptr,
                          struct scaler_context *ctx, bool accum)
@@ -171,7 +204,7 @@ static bool scale_h_area(void *out_line_ptr,
     oxe = 0;
     mul = 0;
     /* give other tasks a chance to run */
-    yield();
+    img_yield();
     for (ix = 0; ix < (unsigned int)ctx->src->width; ix++)
     {
         oxe += h_o_val;
@@ -392,7 +425,7 @@ static bool scale_h_linear(void *out_line_ptr, struct scaler_context *ctx,
     /* The error is set so that values are initialized on the first pass. */
     ixe = h_o_val;
     /* give other tasks a chance to run */
-    yield();
+    img_yield();
     for (ox = 0; ox < (uint32_t)ctx->bm->width; ox++)
     {
 #ifdef HAVE_LCD_COLOR
@@ -820,8 +853,18 @@ int resize_on_load(struct bitmap *bm, bool dither, struct dim *src,
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
     cpu_boost(true);
 #endif
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+    /* the scaler's time is what the rows and the yields leave */
+    struct timed_part timed = { store_part, args };
+    const unsigned long times_start = IMG_USEC();
+    const unsigned long rows_start = img_times.rows;
+    const unsigned long others_start = img_times.others;
+    ctx.store_part = timed_store_part;
+    ctx.args = &timed;
+#else
     ctx.store_part = store_part;
     ctx.args = args;
+#endif
 #if MAX_SC_STACK_ALLOC
     ctx.buf = needed > len ? sc_buf : buf;
 #else
@@ -890,6 +933,11 @@ int resize_on_load(struct bitmap *bm, bool dither, struct dim *src,
     /* Restore emac status; other modules like tone control filter
      * calculation may rely on it. */
     coldfire_set_macsr(old_macsr);
+#endif
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+    img_times.scale += IMG_USEC() - times_start
+                       - (img_times.rows - rows_start)
+                       - (img_times.others - others_start);
 #endif
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
     cpu_boost(false);

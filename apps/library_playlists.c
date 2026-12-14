@@ -3586,6 +3586,11 @@ static void covers_making_end(void)
     close(fd);
 }
 
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+#define COVERS_NOTED 4 /* pictures with a line each, the first of a boot */
+static int covers_noted;
+#endif
+
 /* The cover of album k made of its song's picture, into memory and kept */
 static void cover_make(int k)
 {
@@ -3610,11 +3615,33 @@ static void cover_make(int k)
             goto given_up;
         }
         cpu_boost(true);
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+        const unsigned long usec = IMG_USEC();
+#endif
         const int rc = clip_jpeg_fd(fd, info.pic_type & ~AA_CLEAR_FLAGS_MASK,
                                     info.pic_size, &bm, size,
                                     FORMAT_NATIVE | FORMAT_DITHER
                                     | FORMAT_RESIZE, NULL);
         cpu_boost(false);
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+        const unsigned long took = IMG_USEC() - usec;
+        if (covers_noted < COVERS_NOTED)
+        {
+            const struct img_times *it = &img_times;
+            const unsigned long parts = it->head + it->rows + it->scale
+                                        + it->others;
+            covers_noted++;
+            health_note("playlists: a picture of %lu KB decoded in %lu ms%s; "
+                        "at %ld MHz (rows %ld), the rest %lu, markers %lu, "
+                        "rows %lu, scaler %lu, other threads %lu ms in %u "
+                        "yields", (unsigned long)(info.pic_size / 1024),
+                        took / 1000, rc > 0 ? "" : ", not shown",
+                        it->cpu_hz / 1000000, it->cpu_hz_low / 1000000,
+                        (took > parts ? took - parts : 0) / 1000,
+                        it->head / 1000, it->rows / 1000, it->scale / 1000,
+                        it->others / 1000, it->yields);
+        }
+#endif
         made = rc > 0 && bm.width == COVER_BIG && bm.height == COVER_BIG;
     }
 given_up:

@@ -2274,7 +2274,7 @@ block_end:
                 }
             } /* for blkn */
             /* don't starve other threads while an MCU row decodes */
-            yield();
+            img_yield();
 #ifdef HAVE_LCD_COLOR
             unsigned int xp;
             int yp;
@@ -2442,7 +2442,7 @@ static void decode_scan(struct jpeg *p_jpeg)
                     }
             }
         }
-        yield();
+        img_yield();
     }
 }
 
@@ -2616,6 +2616,11 @@ int clip_jpeg_fd(int fd, int flags,
     struct dim src_dim;
     int status;
     int bm_size;
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+    memset(&img_times, 0, sizeof(img_times));
+    img_times.start = IMG_USEC();
+    img_times.cpu_hz = img_times.cpu_hz_low = IMG_CPU_HZ();
+#endif
 #ifdef JPEG_FROM_MEM
     struct jpeg *p_jpeg = &jpeg;
 #else
@@ -2939,9 +2944,21 @@ int clip_jpeg_fd(int fd, int flags,
     rset.rowstep = 1;
     p_jpeg->resize = resize;
     struct img_part *(*store_row)(void *) = store_row_jpeg;
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+    img_times.head = IMG_USEC() - img_times.start;
+#endif
     if (dc_need)
     {
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+        const unsigned long scans_start = IMG_USEC();
+        const unsigned long others_start = img_times.others;
+#endif
         status = decode_prog_scans(p_jpeg, dc_need);
+#ifdef HAVE_RW_COVER_DECODE_TIMES
+        /* the progressive scans are the rows' work */
+        img_times.rows += IMG_USEC() - scans_start
+                          - (img_times.others - others_start);
+#endif
         if (status < 0)
             return status;
         if (p_jpeg->progressive == PROG_COEFS)
