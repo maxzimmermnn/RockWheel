@@ -786,3 +786,5 @@ Installiert als `bd7ee256a7` (Branch `cf-smooth`, 2026-12-14). Vorher `.rockbox`
 (`device-logs-2026-12-14/before-bd7ee256a7/`, 852 Dateien per SHA-1 geprüft; darauf lief
 `db722e8279`). Alle 750 Dateien der Zip per SHA-1 geprüft; `config.cfg`, Datenbank, Cover
 und `health.log` unverändert. 768 `._*`-Dateien entfernt, ausgeworfen.
+
+Am Gerät geprüft (2026-12-15): sieht gut aus, nach `review-fixes` übernommen.
